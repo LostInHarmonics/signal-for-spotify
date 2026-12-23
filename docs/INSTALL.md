@@ -12,7 +12,14 @@ The check in the next step looks inside your Spotify for everything Signal needs
 
 ## 2. Install
 
-In the project's folder, check your Mac first. This changes nothing:
+Download the project. Keep the folder, because updates and removal run from it:
+
+```bash
+git clone https://github.com/LostInHarmonics/signal-for-spotify.git
+cd signal-for-spotify
+```
+
+Check your Mac first. This changes nothing:
 
 ```bash
 ./install.sh --check
@@ -65,7 +72,7 @@ Open **Music DNA > Data** and choose **Get new plays**. A long history takes sev
 
 ## Updating
 
-Get the new version of the project and run `./install.sh` again. After a Spotify update removed the mods, run `spicetify backup apply`.
+In the project's folder, run `git pull`, then `./install.sh` again. After a Spotify update removed the mods, run `spicetify backup apply`.
 
 ## Removing
 
@@ -77,4 +84,6 @@ Only files that are recognizably Signal's are removed. The installer keeps a lis
 
 - Other themes, extensions and apps stay, even ones called `lab`, `dna`, `everynoise` or `Signal`.
 - A Signal file you edited is moved to `~/.config/spicetify/signal-for-spotify.kept` instead of being deleted.
-- A folder with your own files in it stays, with those files. For plain Spotify, also run `spicetify restore`. Your history stays in Spotify's storage; signing out and clearing the cache in Spotify's settings removes it, so save a backup under **Music DNA > Data** first if you want to keep it.
+- A folder with your own files in it stays, with those files.
+
+For plain Spotify, also run `spicetify restore`. Your history stays in Spotify's storage; signing out and clearing the cache in Spotify's settings removes it, so save a backup under **Music DNA > Data** first if you want to keep it.

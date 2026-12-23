@@ -1,5 +1,9 @@
 # Changes
 
+## Unreleased
+
+- **Anyone may now install and use Signal**, under the Signal Personal Use License. Redistributing it, selling it or claiming it as your own still isn't allowed
+
 ## 2.0.0-beta.2
 
 - **Installing undoes itself.** If a step fails or is interrupted, Spicetify's settings, Signal's files, Signal Audio and Spotify go back to how they were. `./install.sh --undo` does the same after a power cut

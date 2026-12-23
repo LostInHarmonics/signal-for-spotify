@@ -43,17 +43,19 @@ These are the real pages, shown outside Spotify with made-up data: every artist,
 
 ## Install
 
-These steps are for the author and people with [permission to use the code](#license).
+Signal is free for anyone to install and use. You may not redistribute it, sell it or claim it as your own; see the [license](#license).
 
 You need macOS 14.4 or later on Apple silicon, the [Spotify desktop app](https://www.spotify.com/download), [Spicetify](https://spicetify.app/docs/getting-started), [Node.js](https://nodejs.org) 22 or later, and Apple's command line tools (`xcode-select --install`).
 
-From the project's folder:
+Download the project and check your Mac:
 
 ```bash
+git clone https://github.com/LostInHarmonics/signal-for-spotify.git
+cd signal-for-spotify
 ./install.sh --check
 ```
 
-This changes nothing and tells you what is missing. Then:
+The check changes nothing and tells you what is missing. Then:
 
 ```bash
 ./install.sh --stats-name YOUR-STATSFM-NAME
@@ -77,4 +79,12 @@ Signal is original work by its author. It stands on other people's work, above a
 
 ## License
 
-**All rights reserved.** The code is public so you can read it. It isn't open source: using, copying, changing or sharing it needs the author's written permission, apart from what GitHub's terms allow on GitHub itself. See [LICENSE](LICENSE). Third-party parts keep [their own licenses](THIRD_PARTY.md).
+Free to use, under the [Signal Personal Use License](LICENSE):
+
+| You may | You may not, without written permission |
+|---|---|
+| Install it and use it yourself, on all your Macs | Redistribute it, changed or unchanged |
+| Read the code and learn from it | Sell it, or put it in something that is sold |
+| Change your own copy for your own use | Claim it as your own, or remove the copyright notice |
+
+To share it, share the link to this page. The source is public, but because of these limits it isn't open source in the usual sense. Forks on GitHub are fine, as GitHub's terms allow, and stay under the same license. Third-party parts keep [their own licenses](THIRD_PARTY.md).

@@ -1,16 +1,53 @@
-Copyright (c) 2026 LostInHarmonics. All rights reserved.
+Signal Personal Use License, version 1.0
 
-This source code is published so that it can be read. It is not open source.
+Copyright (c) 2026 LostInHarmonics
 
-Without prior written permission from the copyright holder, you may not use,
-copy, modify, merge, publish, distribute, sublicense or sell this software or
-any part of it, in original or changed form. The only exception is what GitHub's
-Terms of Service allow every user to do within GitHub, such as viewing and
-forking a public repository.
+In short: anyone may install Signal and use it, free of charge. You may not pass
+it on, sell it, or claim it as your own. The full terms are below.
 
-Parts that belong to others are not covered by this notice. They are listed in
-THIRD_PARTY.md and keep their own licenses, which are in the "licenses" folder.
+1. What you may do
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES
-OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+   Anyone may, free of charge:
+
+   a. download, install, run and keep copies of this software for their own use,
+      on any number of their own computers;
+   b. read the source code and learn from it;
+   c. change their own copy for their own use.
+
+   Using it means accepting these terms.
+
+2. What you may not do
+
+   Without prior written permission from the copyright holder, you may not:
+
+   a. redistribute the software: publish, upload, share or give copies of it, or
+      of any part of it, to others, changed or unchanged;
+   b. sell, rent or license it, or include it in anything that is sold or paid for;
+   c. claim it, or any part of it, as your own work, or remove or change the
+      copyright notice or this license.
+
+   Sharing a link to the original repository is always welcome.
+
+3. GitHub
+
+   GitHub's Terms of Service let every GitHub user view and fork a public
+   repository within GitHub. Nothing here takes that away. A fork stays under
+   this license and must keep this notice.
+
+4. Parts made by others
+
+   Parts that belong to others are not covered by this license. They are listed
+   in THIRD_PARTY.md and keep their own licenses, which are in the "licenses"
+   folder. This license gives no rights to Spotify or any other product that the
+   software works with.
+
+5. Ending
+
+   If you break these terms, your permission ends. If you stop within 30 days of
+   noticing or being told, it comes back.
+
+6. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+   DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.

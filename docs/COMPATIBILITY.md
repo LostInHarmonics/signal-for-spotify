@@ -18,7 +18,7 @@ It can find missing parts, not changed behavior. "Found" is not the same as "tes
 |---|---|---|
 | Spotify | 1.3.14.3042 | In daily use. For other versions, run the check above |
 | Spicetify | 2.46.7 | Spicetify itself doesn't list Spotify 1.3.14 as supported yet |
-| macOS | 27.3 | 14.4 is the oldest that has the audio tap Signal Audio uses. Versions in between are untested |
+| macOS | 27.3 | Installing, updating and removing also passed on a clean Mac with macOS 15.8, without opening Spotify. 14.4 is the oldest that has the audio tap Signal Audio uses |
 | Mac | Apple silicon | Intel is untested |
 | Node.js | 24 | 22 or later should work |
 | Windows, Linux | Not supported | The scripts and Signal Audio need macOS |
@@ -34,7 +34,7 @@ It can find missing parts, not changed behavior. "Found" is not the same as "tes
 
 ## Not tested yet
 
-- Installing on a second Mac, or on macOS versions other than 27.3
+- Using it in Spotify on a second Mac, or on macOS versions other than 27.3
 - Saving playlists, and adding to or removing from Liked Songs, on a real account
 - Real files from Spotify's "Extended streaming history" (made-up files in both formats work)
 - Cue points and beat loops during playback, and pop-out windows
