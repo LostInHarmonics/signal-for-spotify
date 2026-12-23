@@ -4,7 +4,7 @@ import AudioToolbox
 import CryptoKit
 
 /// Raised when the messages gain something the page can use. The page compares it with what it expects.
-let HELPER = 3
+let HELPER = 4
 func say(_ s: String) { FileHandle.standardError.write((s + "\n").data(using: .utf8)!) }
 
 func prop<T>(_ id: AudioObjectID, _ sel: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ zero: T) -> T? {
@@ -66,6 +66,9 @@ final class Engine: AudioSource {
     private(set) var status = "Waiting for Spotify"
     /// True once real sound has come through the tap. Without macOS's permission the tap is silent, and processing would then mute Spotify; so nothing is processed before this.
     private var proven = false
+    /// How each step of listening went the last time it was tried: 0 is fine, anything else is macOS's error number. Steps that were not reached are left out.
+    private var steps: [String: Int] = [:], formats: [String: Any] = [:], shown = ""
+    private var spare: (rate: Double, report: [String: Any])?     // whether pitch would work, found out while nothing plays
     private var process: Bool { settings.enabled && proven }
     var wanted = false, onReport: (([String: Any]) -> Void)?
     private lazy var changed: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.sync() }
@@ -77,8 +80,8 @@ final class Engine: AudioSource {
     private func measureBoost() { guard let fs = processor?.fs else { return }; let b = settings.maxBoost(fs); boost = ["max": (b.db * 100).rounded() / 100, "at": b.hz.rounded(), "safe": settings.safePreamp(fs), "bypass": settings.bypass ?? false] }
     func resetMeter() { if running { drainMeter() }; meter?.reset() }
     func analyze(_ a: Analysis) { analysis = a; analyzer?.set(a) }
-    func setWanted(_ w: Bool) { wanted = w; sync(); tell(force: true) }
-    func setWatched(_ w: Bool) { guard w != watched else { return }; watched = w; retime(); if w { running ? pump() : tell(force: true) } }
+    func setWanted(_ w: Bool) { wanted = w; shown = ""; sync(); tell(force: true) }
+    func setWatched(_ w: Bool) { guard w != watched else { return }; watched = w; shown = ""; retime(); if w { running ? pump() : tell(force: true) } }
     func setPlaying(_ p: Bool) {
         guard p != playing else { return }
         playing = p; resting?.cancel(); resting = nil
@@ -91,7 +94,7 @@ final class Engine: AudioSource {
         guard tap != 0, device != 0, let proc else { sync(); return }
         if running { return }
         ring.drain(); processor?.fadeIn(); mark()
-        guard AudioDeviceStart(device, proc) == noErr else { stop(); sync(); return }
+        let e = AudioDeviceStart(device, proc); steps["start"] = Int(e); guard e == noErr else { stop(); sync(); return }
         running = true; status = playingStatus; retime(); sync(); tell()
     }
     private func mark() { marks[0] = now(); marks[1] = 0; marks[2] = 0 }
@@ -121,18 +124,20 @@ final class Engine: AudioSource {
     private func follow(_ id: AudioObjectID) { guard id != outputID else { return }; var a = address(kAudioDevicePropertyNominalSampleRate); if outputID != 0 { AudioObjectRemovePropertyListenerBlock(outputID, &a, queue, changed) }; outputID = id; if id != 0 { AudioObjectAddPropertyListenerBlock(id, &a, queue, changed) } }
 
     private func start(_ found: [AudioObjectID], _ out: String) {
+        steps = [:]; formats = [:]
         let d = CATapDescription(stereoMixdownOfProcesses: found); d.name = "Signal Audio"; d.isPrivate = true
         // After a pause the device needs a moment to start. Normally Spotify is heard as it is until then. If the settings make it quieter, it stays muted instead, so nothing is ever briefly louder.
         d.muteBehavior = !process ? .unmuted : settings.preamp < -0.5 && settings.bypass != true ? .muted : .mutedWhenTapped
-        var e = AudioHardwareCreateProcessTap(d, &tap); guard e == noErr, tap != 0 else { tap = 0; status = "macOS did not allow listening to Spotify (\(e))"; return }
+        var e = AudioHardwareCreateProcessTap(d, &tap); steps["tap"] = Int(e); guard e == noErr, tap != 0 else { tap = 0; status = "macOS did not allow listening to Spotify (\(e))"; return }
         // Listening only: no output device in the chain, so Spotify's own path stays exactly as it was.
         var conf: [String: Any] = [kAudioAggregateDeviceNameKey: "Signal Audio", kAudioAggregateDeviceUIDKey: "local.signal.audio." + UUID().uuidString, kAudioAggregateDeviceIsPrivateKey: true, kAudioAggregateDeviceIsStackedKey: false, kAudioAggregateDeviceTapAutoStartKey: true,
                                    kAudioAggregateDeviceTapListKey: [[kAudioSubTapUIDKey: d.uuid.uuidString, kAudioSubTapDriftCompensationKey: process]]]
         if process { conf[kAudioAggregateDeviceMainSubDeviceKey] = out; conf[kAudioAggregateDeviceSubDeviceListKey] = [[kAudioSubDeviceUIDKey: out]] }
-        e = AudioHardwareCreateAggregateDevice(conf as CFDictionary, &device); guard e == noErr else { stop(); status = "Audio device error \(e)"; return }
+        e = AudioHardwareCreateAggregateDevice(conf as CFDictionary, &device); steps["device"] = Int(e); guard e == noErr else { stop(); status = "Audio device error \(e)"; return }
         let r = prop(device, kAudioDevicePropertyBufferFrameSizeRange, kAudioObjectPropertyScopeGlobal, AudioValueRange()) ?? AudioValueRange(mMinimum: 512, mMaximum: 512)
         var frames = UInt32(min(max(Double(process ? Pace.playingFrames : Pace.listeningFrames), r.mMinimum), min(r.mMaximum, 8192))), fa = address(kAudioDevicePropertyBufferFrameSize); AudioObjectSetPropertyData(device, &fa, 0, nil, 4, &frames)
         let f = prop(tap, kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal, AudioStreamBasicDescription()), fs = prop(device, kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, 0.0).flatMap { $0 > 0 ? $0 : nil } ?? f?.mSampleRate ?? 48000
+        formats = ["tap": f?.mSampleRate ?? 0, "channels": Int(f?.mChannelsPerFrame ?? 0), "work": fs, "frames": Int(prop(device, kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? frames)]
         let p = Processor(fs), m = Meter(fs), z = Analyzer(fs), ring = self.ring, on = process; p.set(settings); p.fadeIn(); z.set(analysis); ring.drain(); processor = p; meter = m; analyzer = z; measureBoost()
         sent.pointee = -120; mark(); let sent = self.sent, l = left, r2 = right, marks = self.marks
         e = AudioDeviceCreateIOProcIDWithBlock(&proc, device, nil) { _, input, _, output, _ in
@@ -150,9 +155,10 @@ final class Engine: AudioSource {
             if marks[2] == 0 { let t = now(); if marks[1] == 0 { marks[1] = t }; if n > 0, l[0] != 0 || l[n - 1] != 0 || r2[n / 2] != 0 { marks[2] = t } }
             for k in 0..<n { ring.push(l[k], r2[k]) }
         }
-        guard e == noErr, let proc else { stop(); status = "Audio device error \(e)"; return }
-        e = AudioDeviceStart(device, proc); guard e == noErr else { stop(); status = "Could not start (\(e))"; return }
+        steps["callback"] = Int(e); guard e == noErr, let proc else { stop(); status = "Audio device error \(e)"; return }
+        e = AudioDeviceStart(device, proc); steps["start"] = Int(e); guard e == noErr else { stop(); status = "Could not start (\(e))"; return }
         procs = found; output = out; processing = on; running = true; status = playingStatus; retime()
+        if let f = p.pitchFailure { say("[signal-audio] pitch is not available: \(f.step) failed, error \(f.code)") }
         say("[signal-audio] \(status) at \(Int(fs)) Hz, \(prop(device, kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? 0) samples at a time")
     }
     func stop() {
@@ -166,8 +172,15 @@ final class Engine: AudioSource {
         if let z = analyzer, analysis.on, watched { while let (l, r) = ring.pop() { m.feed(l, r); z.feed(l, r); if l != 0 || r != 0 { heard = true }; got += 1; if got > 200_000 { break } } } else { while let (l, r) = ring.pop() { m.feed(l, r); if l != 0 || r != 0 { heard = true }; got += 1; if got > 200_000 { break } } }
         return (got, heard)
     }
+    /// Everything the status page shows. Holds no names, paths or ids.
+    private func health() -> [String: Any] {
+        let hz = rate > 0 ? rate : (info["fs"] as? Double).flatMap { $0 > 0 ? $0 : nil } ?? 48000
+        if processor == nil && spare?.rate != hz { spare = (hz, Processor(hz).pitchReport) }     // nothing is playing, so try the pitch unit on its own
+        let v = ProcessInfo.processInfo.operatingSystemVersion
+        return ["steps": steps, "formats": formats, "pitch": processor?.pitchReport ?? spare?.report ?? [:], "heard": proven, "running": running, "enabled": settings.enabled, "os": "\(v.majorVersion).\(v.minorVersion).\(v.patchVersion)"]
+    }
     /// Status and device, sent only when they change (or when someone new asks).
-    private func tell(force: Bool = false) { let now = "\(status)|\(processing)|\(info["uid"] ?? "")|\(info["fs"] ?? "")|\(boost)"; guard force || now != told else { return }; told = now; if watched && running && !force { return }; var d: [String: Any] = ["status": status, "on": processing || (settings.enabled && !running), "v": HELPER, "dev": info, "flow": false]; if let m = meter { d["fs"] = m.fs }; if processing || settings.enabled { d["gain"] = boost }; onReport?(d) }
+    private func tell(force: Bool = false) { let now = "\(status)|\(processing)|\(info["uid"] ?? "")|\(info["fs"] ?? "")|\(boost)"; guard force || now != told else { return }; told = now; if watched && running && !force { return }; var d: [String: Any] = ["status": status, "on": processing || (settings.enabled && !running), "v": HELPER, "dev": info, "flow": false]; if let m = meter { d["fs"] = m.fs }; if processing || settings.enabled { d["gain"] = boost }; if wanted { d["health"] = health() }; onReport?(d) }
     private func pump() {
         let (got, heard) = drainMeter()
         if heard, marks[0] > 0, marks[2] > 0 { say(String(format: "[signal-audio] first buffer after %.0f ms, first sound after %.0f ms", (marks[1] - marks[0]) * 1000, (marks[2] - marks[0]) * 1000)); marks[0] = 0 }
@@ -175,6 +188,7 @@ final class Engine: AudioSource {
         guard watched, let m = meter else { return }
         var d = m.report(); d["status"] = status; d["on"] = processing; d["fs"] = m.fs; d["flow"] = got > 0; d["v"] = HELPER; d["dev"] = info
         if got > 0, let a = analyzer?.report(m.clips) { d["a"] = a }
+        let h = health(), key = "\(steps.sorted { $0.key < $1.key })\(formats.count)\(proven)\(running)\(settings.enabled)\((h["pitch"] as? [String: Any] ?? [:]).sorted { $0.key < $1.key })"; if key != shown { shown = key; d["health"] = h }     // only when something changed
         if processing, let p = processor { let g = p.shared[1]; d["sent"] = Int(sent.pointee); d["gain"] = boost.merging(["match": g.isNaN ? NSNull() : (g * 10).rounded() / 10 as Any, "cut": Int(p.shared[0])]) { $1 } }
         onReport?(d)
     }

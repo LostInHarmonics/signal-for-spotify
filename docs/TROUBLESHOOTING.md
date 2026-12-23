@@ -15,6 +15,11 @@
 | The words in the lyrics are early or late | **−** and **+** on the lyrics page. The timing inside a line is an estimate |
 | The lyrics button is missing | **Customize**, player buttons, **Lyrics** |
 | All live graphs went blank | Signal Audio stopped. It restarts by itself within seconds; if not, open it from the Applications folder in your home folder |
+| Pitch does nothing | **Lab > Status** says whether macOS's pitch unit works, and which step failed if not. Everything else keeps working without it |
+| Not sure what is wrong with the sound | **Lab > Status** lists every part, the sample rates and what is being done to the sound. **Copy report** copies it without device names |
+| "The installation did not finish" | Everything was put back. Fix the reason shown above that line and run it again |
+| "An earlier installation was cut off" | Run `./install.sh --undo`, then install again |
+| "A free place" is missing | Something else uses that name. Rename or remove it, then run the installer again |
 | Lab shows nothing | Open Signal Audio. In System Settings > Privacy & Security, allow it under audio recording |
 | Sound distorts with crossfeed or EQ | Turn on **Automatic preamp** in EQ & pitch |
 | Everything vanished after a Spotify update | `spicetify backup apply` |

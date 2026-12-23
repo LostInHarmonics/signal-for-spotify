@@ -20,7 +20,7 @@
 
 **Library.** **Read my library** first. Likely duplicates can be confirmed with their ISRC. The only two actions that change your account (adding to and removing from Liked Songs) show the full list, ask, and can be undone.
 
-**Lab.** Live graphs and sound processing through Signal Audio, a small menu bar app. Every change fades in, and switching devices never makes the sound suddenly louder. [How it measures](DSP.md).
+**Lab.** Live graphs and sound processing through Signal Audio, a small menu bar app. Every change fades in, and switching devices never makes the sound suddenly louder. [How it measures](DSP.md). The **Status** page shows whether each part of macOS's sound system could be started, with the error number if not, the sample rates in use, and what is being done to the sound right now. It never shows a part as working unless Signal Audio reported it.
 
 | Key | Does |
 |---|---|

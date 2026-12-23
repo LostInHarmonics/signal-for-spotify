@@ -2,9 +2,21 @@
 
 Signal uses parts of Spotify that are not documented and change between versions.
 
+## Checking your own copy
+
+```bash
+node tools/compat.mjs
+```
+
+This looks inside your Spotify for the 35 things Signal relies on, and says which feature would miss what. It only reads. The installer runs it too: before installing, and again once Spicetify has prepared Spotify, because ten of them only exist after that.
+
+It can find missing parts, not changed behavior. "Found" is not the same as "tested".
+
+## What has been tried
+
 | | Tested | Notes |
 |---|---|---|
-| Spotify | 1.3.14.3042 | Other versions may partly work or not at all |
+| Spotify | 1.3.14.3042 | In daily use. For other versions, run the check above |
 | Spicetify | 2.46.7 | Spicetify itself doesn't list Spotify 1.3.14 as supported yet |
 | macOS | 27.3 | 14.4 is the oldest that has the audio tap Signal Audio uses. Versions in between are untested |
 | Mac | Apple silicon | Intel is untested |

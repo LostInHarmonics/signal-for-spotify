@@ -131,13 +131,58 @@ export function holdPeaks(state, levels, now, { hold = 1000, fall = 20 } = {}) {
   for (let i = 0; i < levels.length; i++) { if (levels[i] >= state.v[i]) { state.v[i] = levels[i]; state.t[i] = now } else if (now - state.t[i] > hold) state.v[i] = Math.max(levels[i], state.v[i] - fall * dt) }
   state.now = now; return state
 }
+// ---------- status of the sound helper
+const PITCH_STEPS = { find: 'macOS doesn’t have it', open: 'macOS couldn’t open it', format: 'it refused this sample rate', buffer: 'it refused the buffer size', connect: 'it couldn’t be connected', start: 'it couldn’t start' }
+const code = n => n ? ` (macOS error ${n})` : ''
+/** One sentence about why pitch can’t be used, or null when it can or nobody knows yet. */
+export function pitchProblem(health) {
+  const p = health?.pitch; if (!p || p.ready == null) return null
+  if (!p.ready) return `Pitch isn’t available: ${PITCH_STEPS[p.step] ?? 'macOS’s pitch unit failed'}${code(p.code)}. Everything else works as usual.`
+  return p.missed ? `The pitch unit failed ${p.missed} ${p.missed === 1 ? 'time' : 'times'} while playing${code(p.last)}. Those moments were heard at their original pitch.` : null
+}
+/**
+ * What the Status page shows: [title, [name, value, state, explanation]...]. state is ok, bad, idle (not needed now) or unknown.
+ * Only says ok for something the helper reported as working. link: on, connecting, off. data: its last message. health: its last health report.
+ */
+export function audioStatus({ link, helper, data, health, audio, dev }) {
+  const on = link === 'on', h = on ? health : null, f = h?.formats ?? {}, s = h?.steps ?? {}, p = h?.pitch ?? {}, khz = v => v > 0 ? `${+(v / 1000).toFixed(3)} kHz` : 'Not known yet', bands = audio.bands.filter(b => b.on && b.gain).length
+  const old = on && helper < 4, unknown = old ? 'Needs a newer Signal Audio' : on ? 'Not known yet' : 'Not connected'
+  const step = (name, k, help) => !h ? [name, unknown, 'unknown', help] : !(k in s) ? [name, 'Not in use', 'idle', help] : s[k] ? [name, `Failed${code(s[k])}`, 'bad', help] : [name, 'Working', 'ok', help]
+  const failed = Object.values(s).some(Boolean), missed = p.ready && p.missed > 0, running = !!h?.running, wants = !!audio.enabled
+  return [
+    ['Components', [
+      ['Signal Audio', on ? `Connected, version ${helper}` : link === 'connecting' ? 'Connecting' : 'Not running', on ? old ? 'bad' : 'ok' : 'bad', old ? 'Run audio-helper/install.sh to update it' : 'The small app that listens to Spotify’s sound'],
+      step('Listening to Spotify', 'tap', 'macOS’s audio tap. A failure here usually means macOS hasn’t allowed Signal Audio to capture sound'),
+      step('Output path', 'device', 'The private audio device Signal Audio plays and measures through'), step('Sound callback', 'callback', 'The code macOS calls for every piece of sound'), step('Audio clock', 'start', 'Whether the device could be started'),
+      !h || p.ready == null ? ['Pitch unit', unknown, 'unknown', 'Apple’s NewTimePitch audio unit'] : !p.ready ? ['Pitch unit', `Not available: ${PITCH_STEPS[p.step] ?? 'failed'}${code(p.code)}`, 'bad', 'Apple’s NewTimePitch audio unit. Everything else works without it'] : missed ? ['Pitch unit', `Failed ${p.missed}× while playing${code(p.last)}`, 'bad', 'Those moments were heard at their original pitch'] : ['Pitch unit', p.active ? 'In use' : 'Ready', 'ok', 'Apple’s NewTimePitch audio unit'],
+    ]],
+    ['Sample rate', [
+      ['Output device', dev?.name ? `${dev.name}, ${khz(dev.fs)}` : on ? 'None' : unknown, dev?.name ? 'ok' : 'unknown', 'The rate your output runs at'],
+      ['Spotify’s sound', h ? f.tap ? `${khz(f.tap)}, ${f.channels} ${f.channels === 1 ? 'channel' : 'channels'}` : 'Not in use' : unknown, h ? f.tap ? 'ok' : 'idle' : 'unknown', 'The rate macOS hands Spotify’s sound over at. Spotify’s files are usually 44.1 kHz'],
+      ['Working rate', h ? f.work ? khz(f.work) : 'Not in use' : unknown, h ? f.work ? 'ok' : 'idle' : 'unknown', 'The rate the graphs, EQ and pitch run at'],
+      ['Portion', h ? f.frames && f.work ? `${f.frames} samples, ${(f.frames / f.work * 1000).toFixed(0)} ms` : 'Not in use' : unknown, h ? f.frames ? 'ok' : 'idle' : 'unknown', 'How much sound is handled at a time'],
+      ['macOS', h?.os ?? unknown, h ? 'ok' : 'unknown', 'The version Signal Audio runs on'],
+    ]],
+    ['Processing', [
+      ['State', !on ? unknown : data?.status ?? 'Starting', !on ? 'unknown' : failed ? 'bad' : running ? 'ok' : 'idle', 'What Signal Audio says it is doing'],
+      ['Spotify heard', !h ? unknown : h.heard ? 'Yes' : 'Not yet', !h ? 'unknown' : h.heard ? 'ok' : 'idle', 'Processing starts only after real sound has come through, so a missing permission can’t mute Spotify'],
+      ['Your sound is changed', !on ? unknown : !wants ? 'No, listening only' : audio.bypass ? 'No, comparing with the original' : data?.on && running ? 'Yes' : 'Not at the moment', !on ? 'unknown' : wants && data?.on && running && !audio.bypass ? 'ok' : 'idle', 'Whether EQ, crossfeed and pitch are applied right now'],
+      ['EQ and preamp', `${bands ? `${bands} ${bands === 1 ? 'band' : 'bands'}` : 'Flat'}, ${audio.preamp ? `${audio.preamp > 0 ? '+' : ''}${audio.preamp.toFixed(1)} dB` : 'no preamp'}`, wants ? 'ok' : 'idle', 'Set on the EQ & pitch page'],
+      ['Crossfeed and pitch', `${audio.crossfeed ? `${Math.round(audio.crossfeed * 100)}%` : 'Off'}, ${audio.pitch ? `${audio.pitch > 0 ? '+' : ''}${audio.pitch.toFixed(1)} semitones` : 'original pitch'}`, wants && audio.pitch && p.ready === false ? 'bad' : wants ? 'ok' : 'idle', 'Set on the EQ & pitch page'],
+      ['Samples cut at full scale', data?.gain?.cut == null ? on ? 'None counted' : unknown : String(data.gain.cut), data?.gain?.cut ? 'bad' : on ? 'ok' : 'unknown', 'Counted since processing last started. More than a few means the preamp is too high'],
+    ]],
+  ]
+}
+/** The same as text, for a bug report. Holds no names: the output device is left out. */
+export const statusText = groups => groups.map(([t, rows]) => `${t}\n${rows.map(([n, v, s]) => `  ${n}: ${n === 'Output device' ? v.replace(/^.*, (?=[\d.]+ kHz$|Not known)/, '') : v}${s === 'bad' ? '  <-- problem' : ''}`).join('\n')}`).join('\n\n')
+
 /** The steps the sound goes through, for the line at the top of the page. */
-export function signalPath({ source, audio, dev, on }) {
+export function signalPath({ source, audio, dev, on, pitchReady = true }) {
   const s = (v, d = 1) => (v > 0 ? '+' : '') + v.toFixed(d), out = [['Source', source || 'Spotify']], bands = audio.bands.filter(b => b.on && b.gain).length
   if (on) {
     if (audio.bypass) out.push(['EQ', 'bypassed at equal loudness'])
     else { if (audio.preamp) out.push(['Preamp', `${s(audio.preamp)} dB`]); if (bands) out.push(['EQ', `${bands} ${bands === 1 ? 'band' : 'bands'}`]); if (audio.crossfeed) out.push(['Crossfeed', `${Math.round(audio.crossfeed * 100)}%`]) }
-    if (audio.pitch) out.push(['Pitch', `${s(audio.pitch)} semitones`])
+    if (audio.pitch) out.push(['Pitch', pitchReady ? `${s(audio.pitch)} semitones` : 'not available'])
   }
   if (dev?.name) out.push(['Output', `${dev.name}${dev.transport === 'bluetooth' ? ' over Bluetooth' : ''}${dev.fs ? `, ${dev.fs / 1000} kHz` : ''}`])
   return out

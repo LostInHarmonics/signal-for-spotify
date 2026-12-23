@@ -165,6 +165,7 @@ function labMount(root) {
     const num = (v, min, max, step, label, fn) => el('input', { type: 'number', value: v, min, max, step, 'aria-label': label, onkeydown: e => e.stopPropagation(), onchange: e => { const n = +e.target.value; if (Number.isFinite(n)) fn(Math.min(max, Math.max(min, n))) } })
     function table() { rows.replaceChildren(...A.bands.map((b, i) => { const sel = el('select', { 'aria-label': `Band ${i + 1} type`, onchange: e => edit(i, { type: e.target.value }) }, [['peak', 'Peak'], ['lowshelf', 'Low shelf'], ['highshelf', 'High shelf']].map(([v, t]) => el('option', { value: v, selected: b.type === v }, t))); return el('div', { class: 'lab-band' }, toggle(`${i + 1}`, b.on, () => edit(i, { on: !b.on })), sel, num(b.freq, 20, 20000, 1, 'Frequency in hertz', v => edit(i, { freq: v })), el('span', {}, 'Hz'), num(b.gain, -18, 18, .5, 'Gain in decibels', v => edit(i, { gain: v })), el('span', {}, 'dB'), num(b.q, .1, 12, .1, 'Width (Q)', v => edit(i, { q: v })), el('span', {}, 'Q'), btn('Remove', () => change({ bands: A.bands.filter((_, k) => k !== i) }))) })) }
 
+    const pitchNote = note('')
     // ---- level: preamp, automatic preamp, and what is held back after a switch
     const pre = slider('Preamp', -24, 6, .1, A.preamp, v => `${sgn(v)} dB`, v => { L.set({ preamp: v, auto: false, held: 0 }); sync(); paint() }), level = el('div', { class: 'lab-row' }), held = el('div', { class: 'lab-row' }), boost = note('')
     const main = el('div', { class: 'lab-row' }), cross = slider('Crossfeed', 0, 1, .05, A.crossfeed, v => v ? `${Math.round(v * 100)}%` : 'Off', v => { L.set({ crossfeed: v }); sync() }), pitch = slider('Pitch', -12, 12, .1, A.pitch, v => v ? `${sgn(v)} semitones` : 'Original', v => { L.set({ pitch: v }); sync() })
@@ -177,7 +178,8 @@ function labMount(root) {
       held.replaceChildren(...(A.held > 0 ? [el('span', {}, `Held ${A.held.toFixed(1)} dB down so the switch wasn’t louder.`), btn('Use full level', () => { L.set(X.release(A)); sync(); paint() })] : [])); held.hidden = !(A.held > 0)
       main.replaceChildren(toggle(A.enabled ? 'Processing is on' : 'Processing is off', A.enabled, () => { L.set({ enabled: !A.enabled, bypass: false }); sync(); paint() }),
         ...(A.enabled && modern() ? [choice('Compare', !!A.bypass, [[false, 'With EQ'], [true, 'Original']], v => { L.set({ bypass: v }); sync(); paint() }), el('small', { class: 'lab-dim' }, A.bypass ? (g?.match > .1 ? `The original stays at its own level; your settings are ${g.match.toFixed(1)} dB louder.` : 'Same loudness as your settings') : '')] : []))
-      const src = document.querySelector('#sig-chip span')?.textContent; path.replaceChildren(...X.signalPath({ source: src && src !== '—' ? src : null, audio: A, dev: L.dev, on: A.enabled }).flatMap(([k, v], i) => [i ? el('i', { 'aria-hidden': 'true' }, '→') : null, el('span', {}, `${k} `, el('b', {}, v))]).filter(Boolean))
+      const src = document.querySelector('#sig-chip span')?.textContent; path.replaceChildren(...X.signalPath({ source: src && src !== '—' ? src : null, audio: A, dev: L.dev, on: A.enabled, pitchReady: L.health?.pitch?.ready !== false }).flatMap(([k, v], i) => [i ? el('i', { 'aria-hidden': 'true' }, '→') : null, el('span', {}, `${k} `, el('b', {}, v))]).filter(Boolean))
+      const why = X.pitchProblem(L.health); setText(pitchNote, why ?? ''); pitchNote.classList.toggle('is-hot', !!why)
       drawPresets(); drawDevices()
     }
 
@@ -209,12 +211,12 @@ function labMount(root) {
     const drawKeep = () => keep.replaceChildren(toggle('Keep pitch when speed changes', L.keepPitch, () => { L.setKeepPitch(!L.keepPitch); drawKeep() }))
     const kind = () => { const t = isTrack(); if (t !== was) { was = t; rate.input.disabled = t; msg.textContent = t ? 'Spotify only allows speed changes for podcasts and audiobooks, not music.' : '' } }
     drawKeep(); table(); sync(); requestAnimationFrame(paint); let shown = null, state = ''
-    live = () => { bar.update(); kind(); const now = JSON.stringify([A, L.dev, L.helper, L.notice, L.data?.gain?.match]); if (now !== state && drag < 0) { const bands = state && JSON.parse(state)[0].bands; state = now; if (JSON.stringify(bands) !== JSON.stringify(A.bands) && !rows.contains(document.activeElement)) table(); sync() } if (L.data !== shown && drag < 0) { shown = L.data; paint() } }; kind(); const ro = new ResizeObserver(paint); ro.observe(c); undo.push(() => ro.disconnect())
+    live = () => { bar.update(); kind(); const now = JSON.stringify([A, L.dev, L.helper, L.notice, L.data?.gain?.match, L.health?.pitch?.ready, L.health?.pitch?.missed]); if (now !== state && drag < 0) { const bands = state && JSON.parse(state)[0].bands; state = now; if (JSON.stringify(bands) !== JSON.stringify(A.bands) && !rows.contains(document.activeElement)) table(); sync() } if (L.data !== shown && drag < 0) { shown = L.data; paint() } }; kind(); const ro = new ResizeObserver(paint); ro.observe(c); undo.push(() => ro.disconnect())
     main.title = 'When this is on, Spotify’s sound goes through your EQ, crossfeed and pitch before it reaches your headphones. When it’s off, Spotify’s sound isn’t touched.'; bar.prepend(main); bar.append(path, held)
     return [bar,
       area('eq', card('Parametric EQ', el('div', { class: 'lab-row' }, Object.entries(PRESETS).map(([n, b]) => btn(n, () => load({ name: n, bands: b }))), btn('Add band', () => A.bands.length < 12 && change({ bands: [...A.bands, B('peak', 1000, 0)] }))), c, note('Drag a dot to move it, scroll on it to change its width, double-click to add or remove one. The dashed line includes the preamp.'), rows, pre, level, boost)),
       el('div', { class: 'lab-stack lab-side' }, card('Your presets', mine, el('div', { class: 'lab-row' }, name, btn('Save', () => save(name.value))), el('div', { class: 'lab-row' }, btn('Import', openImport), btn('Copy all', async () => { try { await P.ClipboardAPI.copy(X.exportPresets(L.presets)); setText(told, `Copied ${L.presets.length} ${L.presets.length === 1 ? 'preset' : 'presets'}. Paste them anywhere to keep them.`) } catch { setText(told, 'Spotify didn’t allow copying.') } })), box, told), card('Output device', devs),
-        card('Headphones', cross, note('Crossfeed lets each ear hear a little of the other side, like speakers do. Best for old recordings with hard left and right panning.')), card('Pitch and speed', pitch, rate, msg, keep, note('Double-click a slider to reset it.')))]
+        card('Headphones', cross, note('Crossfeed lets each ear hear a little of the other side, like speakers do. Best for old recordings with hard left and right panning.')), card('Pitch and speed', pitch, pitchNote, rate, msg, keep, note('Double-click a slider to reset it.')))]
   }
 
   const now = () => { const f = S()?.facts?.(); if (!f?.camelot) return null; const [n, m] = f.key.split(' '), k = LAB_NAMES.indexOf(n); return k < 0 ? null : { k, major: m === 'major', tempo: f.tempo, uri: P.PlayerAPI._state?.item?.uri } }
@@ -302,8 +304,20 @@ function labMount(root) {
     return [el('div', { class: 'lab-helper' }, el('span', {}, LAB_FP.sub + ' A saved snapshot; it doesn’t update daily.')), el('div', { class: 'lab-body-in' }, card('In numbers', el('div', { class: 'lab-tiles' }, LAB_FP.tiles.map(([a, b, c]) => el('div', { class: 'lab-tile' }, el('span', {}, a), el('b', {}, b), el('small', {}, c))))), ...LAB_FP.sections.map(part))]
   }
 
-  const PAGES = { sound: ['Sound', sound], eq: ['EQ & pitch', eq], keys: ['Keys', keys], listening: ['Listening', listening], lifetime: ['Lifetime', lifetime], fingerprint: ['Fingerprint', fingerprint] }
-  function go(p) { labPage = p; undo.splice(0).forEach(f => f()); live = () => {}; tabs.replaceChildren(...Object.entries(PAGES).map(([k, [t]]) => el('button', { type: 'button', class: k === p ? 'is-on' : '', 'aria-current': k === p ? 'page' : 'false', onclick: () => go(k) }, t))); body.className = 'lab-body lab-' + p; body.replaceChildren(...PAGES[p][1]()); body.scrollTop = 0; L.show(true, p === 'sound' || p === 'eq'); live() }
+  // ---------- status: what the sound helper can use on this Mac and what it is doing
+  function status() {
+    const box = el('div', { class: 'lab-body-in' }), top = el('b'), told = el('small', { class: 'lab-dim' }); let was = '', groups
+    const WORD = { ok: 'Working', bad: 'Problem', idle: 'Not needed right now', unknown: 'Unknown' }
+    live = () => {
+      groups = X.audioStatus({ link: L.link, helper: L.helper, data: L.data, health: L.health, audio: L.audio, dev: L.dev }); const key = JSON.stringify(groups); if (key === was) return; was = key
+      const bad = groups.flatMap(g => g[1]).filter(r => r[2] === 'bad'); setText(top, bad.length ? `${bad.length} ${bad.length === 1 ? 'problem' : 'problems'}: ${bad.map(r => r[0]).join(', ')}` : L.link === 'on' ? L.health ? 'No problems found' : 'Asking Signal Audio…' : 'Signal Audio isn’t connected'); top.classList.toggle('is-hot', bad.length > 0)
+      box.replaceChildren(...groups.map(([t, rows]) => card(t, el('dl', { class: 'lab-facts' }, rows.map(([n, v, s, help]) => el('div', { class: 'is-' + s, title: help }, el('dt', {}, el('i', { role: 'img', 'aria-label': WORD[s] }), n), el('dd', {}, v, el('small', {}, help))))))))
+    }
+    return [el('div', { class: 'lab-helper' }, top, btn('Copy report', async () => { try { await P.ClipboardAPI.copy(X.statusText(groups)); setText(told, 'Copied, without the name of your output device.') } catch { setText(told, 'Spotify didn’t allow copying.') } }), told), box]
+  }
+
+  const PAGES = { sound: ['Sound', sound], eq: ['EQ & pitch', eq], status: ['Status', status], keys: ['Keys', keys], listening: ['Listening', listening], lifetime: ['Lifetime', lifetime], fingerprint: ['Fingerprint', fingerprint] }
+  function go(p) { labPage = p; undo.splice(0).forEach(f => f()); live = () => {}; tabs.replaceChildren(...Object.entries(PAGES).map(([k, [t]]) => el('button', { type: 'button', class: k === p ? 'is-on' : '', 'aria-current': k === p ? 'page' : 'false', onclick: () => go(k) }, t))); body.className = 'lab-body lab-' + p; body.replaceChildren(...PAGES[p][1]()); body.scrollTop = 0; L.show(true, p === 'sound' || p === 'eq' || p === 'status'); live() }
   const main = root.closest('.Root__main-view') ?? root.parentElement, size = () => { root.style.height = main.clientHeight + 'px' }, ro = new ResizeObserver(size); ro.observe(main); size()
   for (const e of SHADES) window.addEventListener(e, forget)
   go(labPage); const off = L.on(() => { if (!document.hidden) live() }), slow = setInterval(() => { if (!document.hidden) live() }, 1000)

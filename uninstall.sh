@@ -1,10 +1,22 @@
 #!/bin/zsh
-# Takes Signal out of Spotify and stops Signal Audio. Other Spicetify themes, extensions and apps stay.
-# Your history and settings stay in Spotify's own storage; see docs/INSTALL.md to clear them.
-set -u; setopt null_glob; C="$HOME/.config/spicetify"; L=local.signal.audio.keeper
-for x in signal-colors.js signal-core.js signal-lab.js signal-layout.js signal-lyrics.js signal.js; do grep -q "^extensions.*$x" "$C/config-xpui.ini" 2>/dev/null && spicetify config extensions "$x-" >/dev/null; rm -f "$C/Extensions/$x"; done
-for a in dna everynoise lab; do grep -q "^custom_apps.*\b$a\b" "$C/config-xpui.ini" 2>/dev/null && spicetify config custom_apps "$a-" >/dev/null; rm -rf "$C/CustomApps/$a"; done
-grep -q '^current_theme *= *Signal$' "$C/config-xpui.ini" 2>/dev/null && spicetify config current_theme "" color_scheme "" >/dev/null; rm -rf "$C/Themes/Signal"
-launchctl bootout "gui/$(id -u)/$L" 2>/dev/null; rm -f "$HOME/Library/LaunchAgents/$L.plist"; pkill -x SignalAudio; rm -rf "$HOME/Applications/Signal Audio.app" "$HOME/Library/Application Support/Signal Audio"
-APP=$(sed -n 's/^spotify_path *= *//p' "$C/config-xpui.ini" 2>/dev/null | head -1); X="${APP:-/Applications/Spotify.app/Contents/Resources}/Apps/xpui"; rm -f "$X"/extensions/signal{,-colors,-core,-lab,-layout,-lyrics}.js "$X"/spicetify-routes-{dna,everynoise,lab}.*     # unused copies Spicetify leaves in the app
+# Takes Signal out of Spotify and stops Signal Audio. Only files that are recognisably Signal's are removed: other themes, extensions and apps stay,
+# even ones that happen to use the same names. Files you edited are moved aside. Your history and settings stay in Spotify's own storage; see docs/INSTALL.md to clear them.
+set -u; setopt null_glob; cd "${0:A:h}"; . tools/install-lib.sh; gone=()
+[ ! -f "$UNDO/ready" ] || { echo "An earlier installation was cut off. Run ./install.sh --undo first."; exit 1; }
+for x in $EXTENSIONS; do
+  [ -e "$C/Extensions/$x" ] || { listed extensions $x && [ -n "$(receipt_sum "Extensions/$x")" ] && spicetify config extensions "$x-" >/dev/null; continue; }
+  ours "Extensions/$x" || { echo "  left alone: Extensions/$x is not Signal's"; continue; }
+  listed extensions $x && spicetify config extensions "$x-" >/dev/null; drop "Extensions/$x"; gone+=("extensions/$x")
+done
+for a in $APPS; do
+  [ -d "$C/CustomApps/$a" ] || continue
+  app_ours $a || { echo "  left alone: CustomApps/$a is not Signal's"; continue; }
+  listed custom_apps $a && spicetify config custom_apps "$a-" >/dev/null; drop_folder "CustomApps/$a" $app_files; gone+=("spicetify-routes-$a.js" "spicetify-routes-$a.css")
+done
+if [ -d "$C/Themes/Signal" ]; then if theme_ours; then grep -q '^current_theme *= *Signal$' "$INI" 2>/dev/null && spicetify config current_theme "" color_scheme "" >/dev/null; drop_folder Themes/Signal $theme_files; else echo "  left alone: Themes/Signal is not Signal's"; fi; fi
+if agent_ours; then launchctl bootout "gui/$(id -u)/$KEEPER" 2>/dev/null; wipe "$AGENT"; fi
+if audio_ours; then pkill -f "^$AUDIO_APP/Contents/MacOS/SignalAudio"; wipe "$AUDIO_APP"; elif [ -e "$AUDIO_APP" ]; then echo "  left alone: ~/Applications/Signal Audio.app is not Signal's"; fi
+for f in "$AUDIO_DATA/key" "$AUDIO_DATA"/diagnostics/{latest,snapshot-*}.json; do wipe "$f"; done; prune "$AUDIO_DATA/diagnostics"; prune "$AUDIO_DATA" || echo "  left alone: other files in ~/Library/Application Support/Signal Audio"
+X="$(spotify_apps)/xpui"; for f in $gone; do wipe "$X/$f"; done     # unused copies Spicetify leaves in the app
+wipe "$RECEIPT"
 spicetify apply --no-restart && echo "Signal is removed. Quit Spotify and open it again. For plain Spotify, also run: spicetify restore"

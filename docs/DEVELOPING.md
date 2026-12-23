@@ -9,7 +9,11 @@ npm run build            # dist/
 npm run bench            # a million made-up plays; add --expose-gc for memory
 zsh audio-helper/test/run.sh
 node --test 'lab-tab/test/*.test.mjs'
+node lab-tab/test/page/run.mjs       # clicks through Lab in a separate Chrome, with a stand-in for Signal Audio
+node tools/test-install.mjs show     # installs, fails and uninstalls in a pretend home folder; the real one is never touched
 ```
+
+On GitHub, `install.yml` installs on clean Macs with the current Spotify and Spicetify. Start it from the Actions tab when Spotify has a new version, then add the result to `tools/compat.json` and [COMPATIBILITY.md](COMPATIBILITY.md).
 
 **Trying it in Spotify**
 
@@ -34,3 +38,28 @@ zsh tools/spotify.sh normal    # always finish with this: while the port is open
 **Adding a statistic**: a line in `METRICS`, its value in `periodStats` with `known()` or `estimate()`, and a test with a hand-worked answer. Return `null` for "no data".
 
 **Adding a request**: a method in `src/worker/api.mjs` that takes one object and returns plain data.
+
+## Testing against Constellation
+
+`node constellation-fix/physics_test.mjs` compares `physics.js` with the d3 forces inside Constellation. It runs from any folder, and needs a file that isn't in this repository: the **unmodified** `index.js` of [Constellation](https://github.com/Prog-Jacob/spicetify-apps) 1.3.0 (MIT). It is looked for in this order:
+
+1. the path you give it: `node constellation-fix/physics_test.mjs path/to/index.js`
+2. the `CONSTELLATION_BUNDLE` environment variable
+3. `~/.config/spicetify/CustomApps/constellation/index.js.original`, which `patch_constellation.py` keeps, then `index.js` next to it
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Compared: the exact runs match d3 |
+| 1 | Compared: the positions differ |
+| 2 | Nothing was compared: no file, a patched file, or another version |
+
+The two large runs use the approximate mode of both programs, so their positions differ by design; they compare speed and the overall shape.
+
+## Pictures and video
+
+```bash
+node tools/demo/pictures.mjs         # docs/images/*.png
+node tools/demo/film.mjs             # docs/images/demo.mp4
+```
+
+Both run the real pages in a separate Chrome without internet. `tools/demo/data.mjs` invents the listener: artists, songs, genres, covers and dates. Never use pictures of a real account. The lyrics picture is made separately.

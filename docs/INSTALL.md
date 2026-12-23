@@ -8,7 +8,7 @@
 4. [Node.js](https://nodejs.org) 22 or later.
 5. Apple's command line tools: `xcode-select --install`
 
-Read [compatibility](COMPATIBILITY.md) if your Spotify isn't version 1.3.14.
+The check in the next step looks inside your Spotify for everything Signal needs. [Compatibility](COMPATIBILITY.md) lists the versions that have been tried.
 
 ## 2. Install
 
@@ -37,6 +37,18 @@ Quit Spotify and open it again. macOS asks once whether Signal Audio may capture
 
 If macOS stops Spicetify from changing Spotify, allow your terminal app under **System Settings > Privacy & Security > App Management** and run the command again.
 
+### If something goes wrong
+
+The installer first copies everything it may change: Spicetify's settings and backup, Signal's own files, Signal Audio, and the part of Spotify that Spicetify changes. If any step fails, or you press Ctrl + C, it puts all of that back and says so. On a normal Mac disk the copies take no extra space, and they are removed afterwards.
+
+If the Mac loses power halfway, the next run stops and asks you to put things back first:
+
+```bash
+./install.sh --undo
+```
+
+The installer also stops, without changing anything, if you already have another extension, app or theme with one of Signal's names.
+
 ## 3. The Every Noise tab (optional)
 
 The genre data belongs to Every Noise at Once, so it isn't in this repository. You save two pages for your own use:
@@ -61,4 +73,8 @@ Get the new version of the project and run `./install.sh` again. After a Spotify
 ./uninstall.sh
 ```
 
-Other themes, extensions and apps stay. For plain Spotify, also run `spicetify restore`. Your history stays in Spotify's storage; signing out and clearing the cache in Spotify's settings removes it, so save a backup under **Music DNA > Data** first if you want to keep it.
+Only files that are recognizably Signal's are removed. The installer keeps a list of what it installed in `~/.config/spicetify/signal-for-spotify.receipt`, and without it the files are recognized by their content. So:
+
+- Other themes, extensions and apps stay, even ones called `lab`, `dna`, `everynoise` or `Signal`.
+- A Signal file you edited is moved to `~/.config/spicetify/signal-for-spotify.kept` instead of being deleted.
+- A folder with your own files in it stays, with those files. For plain Spotify, also run `spicetify restore`. Your history stays in Spotify's storage; signing out and clearing the cache in Spotify's settings removes it, so save a backup under **Music DNA > Data** first if you want to keep it.

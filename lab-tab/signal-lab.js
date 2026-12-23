@@ -7,7 +7,7 @@
   const KEY = '__KEY__', store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('lab:' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('lab:' + k, JSON.stringify(v)) } catch {} } }
   const listeners = new Set(), tell = () => listeners.forEach(f => { try { f() } catch (e) { console.warn('[lab]', e) } })
   const clean = { enabled: false, preamp: 0, bands: [], crossfeed: 0, pitch: 0, auto: false, held: 0, preset: null, full: false }
-  const lab = window.__lab = { store, logic: LOGIC, audio: { ...clean, ...store.get('audio', {}), bypass: false }, presets: store.get('presets', []), profiles: store.get('profiles', {}), device: store.get('device', null), perDevice: store.get('perDevice', true), dev: null, helper: 0, notice: '', keepPitch: true, link: 'off', data: null, palette: [], plays: store.get('plays', []), on: f => (listeners.add(f), () => listeners.delete(f)) }
+  const lab = window.__lab = { store, logic: LOGIC, audio: { ...clean, ...store.get('audio', {}), bypass: false }, presets: store.get('presets', []), profiles: store.get('profiles', {}), device: store.get('device', null), perDevice: store.get('perDevice', true), dev: null, health: null, helper: 0, notice: '', keepPitch: true, link: 'off', data: null, palette: [], plays: store.get('plays', []), on: f => (listeners.add(f), () => listeners.delete(f)) }
 
   // ---- helper link: only while Lab is open or processing is on
   let ws = null, open = false, meters = false, retry = 0, stopped = false, hold = false, graphs = null
@@ -23,12 +23,12 @@
     s.onmessage = e => {
       const d = JSON.parse(e.data); lab.link = 'on'
       if (d.ask) { if (d.ask === 'diag') Promise.resolve(lab.diagnose?.()).then(o => o && lab.sendDiag(o)).catch(err => console.warn('[lab] diagnostics', err)); return }
-      lab.data = d; lab.helper = d.v ?? 1; lab.dev = d.dev?.uid ? d.dev : null
+      lab.data = d; lab.helper = d.v ?? 1; lab.dev = d.dev?.uid ? d.dev : null; if (d.health) lab.health = d.health
       if (lab.helper < 2 && !listening()) return s.close()   // an older helper would keep listening just for diagnostics
       if (lab.dev && lab.dev.uid !== lab.device) moved(lab.dev)
       tell()
     }
-    s.onclose = () => { if (ws !== s) return; ws = null; lab.link = 'off'; lab.data = null; tell(); if (wanted()) retry = setTimeout(connect, 2500) }
+    s.onclose = () => { if (ws !== s) return; ws = null; lab.link = 'off'; lab.data = lab.health = null; tell(); if (wanted()) retry = setTimeout(connect, 2500) }
   }
   // ---- a new output device: bring its own settings, never louder than before
   const keep = () => { store.set('audio', { ...lab.audio, bypass: false }); store.set('profiles', lab.profiles); store.set('device', lab.device) }
@@ -45,7 +45,7 @@
   // ---- diagnostics for a local developer tool: `lab.diagnose` returns the snapshot, `lab.keepLink(true)` keeps the line open without any audio
   lab.sendDiag = o => { const t = JSON.stringify({ diag: o }); if (t.length > 2e6) { console.warn('[lab] diagnostics too large to send'); return false } if (ws?.readyState !== 1 || lab.helper < 2) return false; ws.send(t); return true }
   lab.keepLink = v => { hold = v; settle(); send({ listen: listening() }) }
-  const settle = () => { if (wanted()) connect(); else if (ws) { const s = ws; ws = null; lab.link = 'off'; lab.data = null; s.close() } }
+  const settle = () => { if (wanted()) connect(); else if (ws) { const s = ws; ws = null; lab.link = 'off'; lab.data = lab.health = null; s.close() } }
   lab.set = patch => { Object.assign(lab.audio, patch); Object.assign(lab.audio, LOGIC.settle(lab.audio, lab.data?.fs)); if (lab.perDevice && lab.dev) lab.profiles = LOGIC.remember(lab.profiles, lab.dev, lab.audio); keep(); if (ws) send({ settings: payload(), listen: listening() }); settle(); tell() }
   lab.setKeepPitch = v => { lab.keepPitch = v; send({ settings: payload() }); tell() }
   lab.resend = () => send({ settings: payload() })

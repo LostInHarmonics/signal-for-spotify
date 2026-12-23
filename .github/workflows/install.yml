@@ -1,0 +1,48 @@
+# Installs on clean Macs, with the Spotify and Spicetify versions that are current that day. Start it by hand from the Actions tab, or push a change to the installers.
+name: install
+on:
+  workflow_dispatch:
+  push:
+    paths: [install.sh, uninstall.sh, 'tools/install*', 'tools/compat*', 'tools/test-install.mjs', '*/install.sh', audio-helper/keepalive.sh, .github/workflows/install.yml]
+permissions:
+  contents: read
+jobs:
+  failures:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: node tools/test-install.mjs show
+  current-spotify:
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Spotify and Spicetify
+        run: |
+          brew install --cask spotify
+          brew install spicetify-cli
+          mkdir -p "$HOME/Library/Application Support/Spotify"; echo 'app.last-launched-version="ci"' > "$HOME/Library/Application Support/Spotify/prefs"
+          spicetify config >/dev/null || true
+          spicetify config spotify_path /Applications/Spotify.app/Contents/Resources prefs_path "$HOME/Library/Application Support/Spotify/prefs"
+      - name: Plain Spotify
+        run: node tools/compat.mjs || true
+      - run: ./install.sh --check
+      - run: ./install.sh --no-audio
+      - name: Everything Signal needs, after installing
+        run: node tools/compat.mjs
+      - name: Install again over it
+        run: ./install.sh --no-audio --scheme Signal
+      - name: Signal Audio builds here
+        run: B=$(mktemp -d); cd audio-helper; swiftc -O -o "$B/SignalAudio" dsp.swift analysis.swift engine.swift server.swift main.swift
+      - name: Uninstall
+        run: |
+          ./uninstall.sh
+          test ! -e ~/.config/spicetify/CustomApps/lab && test ! -e ~/.config/spicetify/Themes/Signal && ! grep -q signal- ~/.config/spicetify/config-xpui.ini

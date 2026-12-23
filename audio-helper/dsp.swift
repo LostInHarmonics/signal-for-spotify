@@ -106,6 +106,9 @@ private final class Chain {
     }
 }
 
+/// Why a part of macOS's sound system could not be set up: the step that failed, and macOS's own error number (0 when it gives none).
+struct UnitFailure: Equatable { let step: String, code: OSStatus }
+
 /// EQ, crossfeed and pitch. `process` runs on the audio thread: no allocation, no blocking.
 /// Every change fades in over 50 ms, whatever changed.
 final class Processor {
@@ -118,31 +121,51 @@ final class Processor {
     private var pitchUnit: AudioUnit?, pitching = false, stamp = 0.0
     // K-weighted loudness before and after the chain, for a bypass at equal loudness
     private var kd: (Biquad, Biquad), kp: (Biquad, Biquad), eDry = 0.0, eWet = 0.0; private let slow: Double
-    /// [0] samples that had to be cut at full scale, [1] loudness of the processed sound against the original in dB (NaN until known)
-    let shared = UnsafeMutablePointer<Double>.allocate(capacity: 2)
+    /// [0] samples that had to be cut at full scale, [1] loudness of the processed sound against the original in dB (NaN until known),
+    /// [2] buffers the pitch unit failed to make, [3] macOS's error number for the last of them, [4] 1 while the pitch unit is in use
+    let shared = UnsafeMutablePointer<Double>.allocate(capacity: 5)
+    /// Set when macOS's pitch unit can't be used. Everything else still works without it.
+    private(set) var pitchFailure: UnitFailure?
+    static let timePitch = AudioComponentDescription(componentType: kAudioUnitType_FormatConverter, componentSubType: kAudioUnitSubType_NewTimePitch, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
     fileprivate let fifo = Ring(15); fileprivate var primed = false
     private let bl: UnsafeMutablePointer<Float>, br: UnsafeMutablePointer<Float>, abl = AudioBufferList.allocate(maximumBuffers: 2)
-    init(_ fs: Double) {
+    /// `unit` is only ever something else in the tests, to see a failure.
+    init(_ fs: Double, unit: AudioComponentDescription = Processor.timePitch) {
         self.fs = fs; cur = Chain(fs); old = Chain(fs); fadeStep = 1 / (0.05 * fs); introStep = 1 / (0.03 * fs); slow = 1 / (1.5 * fs); kd = Biquad.kWeighting(fs); kp = kd
-        coeffs.initialize(repeating: Biquad(), count: 12); shared[0] = 0; shared[1] = .nan
+        coeffs.initialize(repeating: Biquad(), count: 12); shared.initialize(repeating: 0, count: 5); shared[1] = .nan
         bl = .allocate(capacity: 8192); br = .allocate(capacity: 8192)
-        var d = AudioComponentDescription(componentType: kAudioUnitType_FormatConverter, componentSubType: kAudioUnitSubType_NewTimePitch, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0)
-        guard let c = AudioComponentFindNext(nil, &d), AudioComponentInstanceNew(c, &pitchUnit) == noErr, let u = pitchUnit else { return }
+        pitchFailure = openPitch(unit)
+    }
+    /// Sets up the pitch unit. Every step is checked, and the first one that fails is the answer.
+    private func openPitch(_ want: AudioComponentDescription) -> UnitFailure? {
+        var d = want, made: AudioUnit?
+        guard let c = AudioComponentFindNext(nil, &d) else { return UnitFailure(step: "find", code: 0) }
+        let e = AudioComponentInstanceNew(c, &made); guard e == noErr, let u = made else { return UnitFailure(step: "open", code: e) }
         var f = AudioStreamBasicDescription(mSampleRate: fs, mFormatID: kAudioFormatLinearPCM, mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked | kAudioFormatFlagIsNonInterleaved, mBytesPerPacket: 4, mFramesPerPacket: 1, mBytesPerFrame: 4, mChannelsPerFrame: 2, mBitsPerChannel: 32, mReserved: 0)
         let n = UInt32(MemoryLayout<AudioStreamBasicDescription>.size); var most: UInt32 = 8192
-        AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &f, n); AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 0, &f, n)
-        AudioUnitSetProperty(u, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &most, 4)
         var cb = AURenderCallbackStruct(inputProc: { ref, _, _, _, frames, list in
             let p = Unmanaged<Processor>.fromOpaque(ref).takeUnretainedValue(), b = UnsafeMutableAudioBufferListPointer(list!)
             let l = b[0].mData!.assumingMemoryBound(to: Float.self), r = b[1].mData!.assumingMemoryBound(to: Float.self)
             for i in 0..<Int(frames) { let v = p.fifo.pop() ?? (0, 0); l[i] = v.0; r[i] = v.1 }
             return noErr
         }, inputProcRefCon: Unmanaged.passUnretained(self).toOpaque())
-        AudioUnitSetProperty(u, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &cb, UInt32(MemoryLayout<AURenderCallbackStruct>.size))
-        if AudioUnitInitialize(u) != noErr { AudioComponentInstanceDispose(u); pitchUnit = nil }
+        let steps: [(String, () -> OSStatus)] = [
+            ("format", { AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Input, 0, &f, n) }),
+            ("format", { AudioUnitSetProperty(u, kAudioUnitProperty_StreamFormat, kAudioUnitScope_Output, 0, &f, n) }),
+            ("buffer", { AudioUnitSetProperty(u, kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &most, 4) }),
+            ("connect", { AudioUnitSetProperty(u, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &cb, UInt32(MemoryLayout<AURenderCallbackStruct>.size)) }),
+            ("start", { AudioUnitInitialize(u) })]
+        for (name, run) in steps { let e = run(); if e != noErr { AudioComponentInstanceDispose(u); return UnitFailure(step: name, code: e) } }
+        pitchUnit = u; return nil
     }
     deinit { if let u = pitchUnit { AudioUnitUninitialize(u); AudioComponentInstanceDispose(u) }; bl.deallocate(); br.deallocate(); coeffs.deallocate(); shared.deallocate(); free(abl.unsafeMutablePointer) }
 
+    /// For the status page: whether pitch can be used, why not, and whether it has failed while running.
+    var pitchReport: [String: Any] {
+        var d: [String: Any] = ["ready": pitchFailure == nil, "active": shared[4] == 1, "missed": Int(shared[2]), "last": Int(shared[3])]
+        if let f = pitchFailure { d["step"] = f.step; d["code"] = Int(f.code) }
+        return d
+    }
     /// Starts silent and rises over 30 ms. Used when the output device changes.
     func fadeIn() { intro = 0 }
     func set(_ s: Settings) {
@@ -169,7 +192,7 @@ final class Processor {
         }
         bypassed = nextBypass
         let p = nextPitch && pitchUnit != nil
-        if p != pitching { pitching = p; primed = false; fifo.drain(); AudioUnitReset(pitchUnit!, kAudioUnitScope_Global, 0); intro = 0 }
+        if p != pitching { pitching = p; shared[4] = p ? 1 : 0; primed = false; fifo.drain(); AudioUnitReset(pitchUnit!, kAudioUnitScope_Global, 0); intro = 0 }
     }
     func process(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int) {
         take()
@@ -179,7 +202,8 @@ final class Processor {
             if primed {
                 abl[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(n * 4), mData: bl); abl[1] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(n * 4), mData: br)
                 var ts = AudioTimeStamp(); ts.mSampleTime = stamp; ts.mFlags = .sampleTimeValid; var fl = AudioUnitRenderActionFlags(); stamp += Double(n)
-                if AudioUnitRender(u, &fl, &ts, 0, UInt32(n), abl.unsafeMutablePointer) == noErr, let a = abl[0].mData, let b = abl[1].mData { memcpy(l, a, n * 4); memcpy(r, b, n * 4) }
+                let e = AudioUnitRender(u, &fl, &ts, 0, UInt32(n), abl.unsafeMutablePointer)
+                if e == noErr, let a = abl[0].mData, let b = abl[1].mData { memcpy(l, a, n * 4); memcpy(r, b, n * 4) } else { shared[2] += 1; shared[3] = Double(e) }     // this stretch is heard at its original pitch
             } else { memset(l, 0, n * 4); memset(r, 0, n * 4) }
         }
         var cut = 0

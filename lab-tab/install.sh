@@ -14,4 +14,4 @@ for mark, text in (('null /*AUDIO LOGIC*/', '(() => {\n' + logic + '\nreturn { '
     assert s.count(mark) == 1, mark; s = s.replace(mark, text)
 assert 'export ' not in logic.split('//')[0]; open(sys.argv[2], 'w', encoding='utf-8').write(s)
 P
-spicetify config extensions signal-lab.js; grep -q '^custom_apps.*lab' "$C/config-xpui.ini" || spicetify config custom_apps lab
+spicetify config extensions signal-lab.js; grep -qE '^custom_apps[^=]*=([^=]*[| ])?lab([| ]|$)' "$C/config-xpui.ini" || spicetify config custom_apps lab
