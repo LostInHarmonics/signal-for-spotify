@@ -1,0 +1,9 @@
+const N = +process.argv[2] || 8, t = (await (await fetch('http://127.0.0.1:9229/json')).json()).find(x => x.type === 'page' && /xpui/.test(x.url)), ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r)
+let id = 0, logs = []; const w = new Map(), sleep = ms => new Promise(r => setTimeout(r, ms)); ws.onmessage = e => { const d = JSON.parse(e.data); if (d.id) return w.get(d.id)?.(d.result)
+  if (d.method === 'Runtime.exceptionThrown') logs.push('EXC ' + (d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text).slice(0, 420))
+  if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') logs.push('ERR ' + d.params.args.map(a => a.description ?? a.value).join(' ').slice(0, 420)) }
+const send = (method, params = {}) => new Promise(r => { w.set(++id, r); ws.send(JSON.stringify({ id, method, params })) })
+await send('Runtime.enable'); await send('Page.enable'); let bad = 0; const seen = new Set()
+for (let i = 0; i < N; i++) { logs = []; await send('Page.reload'); let v, ms = 0, hid = 0, retried = 0; for (; ms < 10000; ms += 250) { await sleep(250); v = (await send('Runtime.evaluate', { expression: `JSON.stringify([document.visibilityState,document.querySelectorAll('.main-globalNav-link-icon').length,!!window.Spicetify?.ReactJSX,sessionStorage.getItem('signal:reloads'),Math.round(performance.now())])`, returnByValue: true }))?.result?.value; if (v && JSON.parse(v)[0] === 'hidden') hid++; if (v && JSON.parse(v)[3]) retried = JSON.parse(v)[3]; if (ms > 500 && v && JSON.parse(v)[1] > 1) break }
+  const ok = v && JSON.parse(v)[1] > 1; if (!ok) bad++; console.log(i, ok ? 'ok' : 'FAILED', ms + 'ms', 'safety-net reloads', retried, 'covered', hid * 250 + 'ms'); for (const l of logs.filter(l => !/arketplace|enqueueSnackbar/.test(l))) if (!seen.has(l)) { seen.add(l); console.log('   ', l.replace(/\n\s*/g, ' | ')) } }
+console.log('failed', bad, 'of', N); ws.close()

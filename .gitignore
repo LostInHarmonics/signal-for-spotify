@@ -1,0 +1,34 @@
+# Personal data. Never commit any of this.
+private/
+lab-tab/statsfm-user
+lab-tab/fingerprint.json
+*.sigbak
+endsong*.json
+Streaming_History_*.json
+StreamingHistory*.json
+
+# Keys and secrets
+*.key
+key
+*.pem
+*.p12
+.env
+.env.*
+
+# Other people's data and apps
+everynoise-tab/data/
+engenremap.html
+everynoise1d.html
+*.spa
+
+# Builds
+dist/
+build/
+*.o
+*.app/
+node_modules/
+
+# macOS and editors
+.DS_Store
+.vscode/
+.idea/

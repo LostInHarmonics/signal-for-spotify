@@ -1,0 +1,67 @@
+/* SIGNAL: flat black surfaces, hairlines instead of boxes, one accent. */
+:root {
+  --sig-line: rgba(var(--spice-rgb-text), .09);
+  --sig-line-strong: rgba(var(--spice-rgb-text), .2);
+  --sig-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --sig-warn: var(--spice-warn);
+  --sig-shadow: 0 12px 40px rgba(0,0,0,.6);
+}
+/* Light schemes: Spotify only ships dark, so correct the few colors it fixes itself. */
+html.sig-light { --sig-shadow: 0 10px 32px rgba(var(--spice-rgb-shadow), .22); color-scheme: light; }
+html.sig-light.encore-dark-theme, .sig-light .encore-dark-theme, .sig-light .encore-base-set {
+  color-scheme: light; --decorative-subdued: var(--spice-misc); --essential-subdued: var(--spice-subtext); --background-elevated-press: var(--spice-highlight-elevated);
+  --text-negative: var(--spice-warn); --essential-negative: var(--spice-warn); --text-warning: var(--spice-warn); --essential-warning: var(--spice-warn); --text-announcement: var(--spice-button); --essential-announcement: var(--spice-button);
+}
+/* Album-colored washes become a hint of color, so dark text stays readable on them. */
+.sig-light .main-topBar-background { --background-base: var(--spice-main) !important; }
+.sig-light .main-entityHeader-container > [style*="--background-base"]:empty { opacity: .12; }
+.sig-light .Root__main-view section [style*="--background-base"]:empty:not(.main-topBar-background):not(.main-entityHeader-container > *) { opacity: .1; }
+.sig-light .main-entityHeader-backgroundColor, .sig-light .main-actionBarBackground-background { opacity: .1 !important; }
+/* Songs with a looping video: title and artist sit on it, and it is usually dark. The panel's own title stays put while the video scrolls away, so it keeps its color and gets a light edge. */
+.sig-light .main-nowPlayingView-container:has(.main-actionBar-ActionBarContainer video) .main-trackInfo-overlay * { text-shadow: 0 0 2px var(--spice-main), 0 0 5px var(--spice-main), 0 0 9px var(--spice-main); }
+.sig-light .main-nowPlayingView-container .main-actionBar-ActionBarContainer:has(video) .main-trackInfo-overlay * { color: #fff !important; text-shadow: 0 0 3px #000a, 0 1px 14px #000c; }
+.sig-light .main-entityHeader-metaData { --text-subdued: var(--spice-subtext) !important; }
+/* Places that stay dark or photographic keep white text: artist photos, lyrics, browse cards. */
+.sig-light [data-testid="artist-page"] .main-entityHeader-container:not(:has([style*="--background-base"])), .sig-light [style*="--lyrics-color-background"], .sig-light .main-nowPlayingView-container [style*="background-image: linear-gradient(rgba(0, 0, 0"], .sig-light .Root__main-view a > [style*="background-color: rgb"] {
+  --spice-text: #fff; --spice-subtext: #ffffffd9; --text-base: #fff; --text-subdued: #ffffffd9; --essential-base: #fff; --essential-subdued: #ffffffd9; color: #fff; }
+.sig-light [data-testid="artist-page"] .main-entityHeader-container:not(:has([style*="--background-base"])) { text-shadow: 0 0 3px #000a, 0 1px 14px #000c; }
+.sig-light [data-testid="artist-page"] .main-entityHeader-container:not(:has([style*="--background-base"])) [data-fm-head]::after { color: #fff !important; text-shadow: inherit !important; }
+.sig-light [style*="--lyrics-color-background"] .encore-inverted-light-set { --background-base: #fff; --background-highlight: #f0f0f0; --text-base: #000; }
+/* Wide black glows were made for a black background. */
+.sig-light { --entity-image-box-shadow: none; } .sig-light .main-yourLibraryX-libraryRootlist *, .sig-light .Root__right-sidebar .main-trackList-trackListRow * { --entity-image-box-shadow: none; }
+.sig-light [data-shelf] { --carousel-start-chevron-gradient: var(--spice-main) !important; --carousel-end-chevron-gradient: var(--spice-main) !important; }
+.sig-light .opacity-50.encore-internal-color-text-subdued { opacity: .9; }
+.Root__top-container { --panel-gap: 0px; gap: 0 !important; padding: 0 !important; background: var(--spice-main) !important; }
+.Root__nav-bar, .Root__main-view, .Root__right-sidebar { border-radius: 0 !important; background: var(--spice-main) !important; }
+.Root__nav-bar > *, .Root__main-view > *, .Root__right-sidebar > *, .Root__right-sidebar aside { border-radius: 0 !important; }
+.Root__nav-bar { border-right: 1px solid var(--sig-line); }
+.Root__right-sidebar { border-left: 1px solid var(--sig-line); }
+.Root__globalNav { border-bottom: 1px solid var(--sig-line); }
+.Root__now-playing-bar { border-top: 1px solid var(--sig-line); background: var(--spice-player) !important; }
+.main-yourLibraryX-libraryContainer, .main-nowPlayingBar-container { background: transparent !important; }
+
+/* Remove the colour wash behind Home; album and playlist headers keep theirs, dimmed. */
+.main-home-homeHeader, .main-home-filterChipsSection { background: var(--spice-main) !important; background-image: none !important; box-shadow: none !important; }
+.Root__main-view main:has([data-testid="home-page"]) > div > div[style*="background-color"]:first-child { background: none !important; }
+.main-entityHeader-backgroundColor, .main-actionBarBackground-background { opacity: .28 !important; }
+.main-entityHeader-container > [style*="--background-base"]:empty { opacity: .4; }
+.Root__main-view section [style*="--background-base"]:empty:not(.main-topBar-background):not(.main-entityHeader-container > *) { opacity: .28; }
+
+/* Square everything except people and the play button. */
+.main-image-image:not([class*="ircular"]), .cover-art, .main-card-card, .main-cardImage-imageWrapper, .main-shortcutCard, .view-homeShortcutsGrid-shortcut,
+.main-trackList-trackListRow, .main-contextMenu-menu, .main-yourLibraryX-listItem [role="group"] { border-radius: 2px !important; }
+.main-cardImage-imageWrapper, .main-entityHeader-shadow, .cover-art { box-shadow: none !important; }
+.main-contextMenu-menu { border: 1px solid var(--sig-line-strong); }
+[class*="legacy-chip__inner"], .main-globalNav-searchInputContainer input { border-radius: 3px !important; }
+
+/* Numbers line up. */
+[data-testid="playback-position"], [data-testid="playback-duration"], .main-trackList-rowDuration, .main-trackList-rowSectionIndex { font-family: var(--sig-mono) !important; font-variant-numeric: tabular-nums; font-size: 11px !important; }
+.main-trackList-trackListRow[aria-selected="true"], .main-trackList-trackListRow:hover { background: var(--spice-highlight) !important; }
+
+::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--spice-misc) !important; border-radius: 0 !important; }
+.os-scrollbar-handle { border-radius: 0 !important; background: var(--spice-misc) !important; }
+/* Liked Songs filter buttons, which Spotify paints purple. */
+.sig-light .OnnRUBqotw4yqmXEgl2o { --background-tinted-base: var(--spice-highlight-elevated); --background-tinted-highlight: var(--spice-misc); --background-tinted-press: var(--spice-misc); }
+.sig-light .Hsoph8D3RqzgYDLXINZ7, .sig-light [aria-checked="true"] > .OnnRUBqotw4yqmXEgl2o { --background-base: var(--spice-button); --background-highlight: var(--spice-button-active); --background-press: var(--spice-button-active); }
+.sig-light .main-trackList-selected { background: var(--spice-highlight-elevated) !important; }
+.sig-light .main-contextMenu-menu .encore-text-marginal, .sig-light [role="menu"] .encore-text-marginal { opacity: 1; }

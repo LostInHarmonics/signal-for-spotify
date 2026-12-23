@@ -1,0 +1,25 @@
+name: tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm test
+      - run: node --test 'lab-tab/test/*.test.mjs'
+      - run: npm run names
+      - run: npm run build
+      - run: node --expose-gc tools/bench.mjs || true   # shared machines are too uneven to fail on speed
+  audio:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: zsh audio-helper/test/run.sh

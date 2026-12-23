@@ -1,0 +1,62 @@
+# Signal for Spotify
+
+Statistics, maps, lyrics and sound tools for the Spotify desktop app on macOS, built on [Spicetify](https://spicetify.app). Signal turns your own listening history into something you can explore, and shows what happens to the sound on its way to your ears. Your data stays on your Mac.
+
+![The lyrics page following a song word by word](docs/images/lyrics.png)
+
+> **Before you install:** this is an unofficial project. It isn't affiliated with or endorsed by Spotify, stats.fm or Every Noise at Once. Modifying the Spotify app is against Spotify's terms of use, and that risk is yours.
+
+**Status:** beta, tested on one Mac with one version of Spotify. See [compatibility](docs/COMPATIBILITY.md) first.
+
+## What you get
+
+| Part | What it does |
+|---|---|
+| **Look and layout** | Eleven color schemes, each light and dark. Move the tab icons, trim the library, and hide parts of Spotify you don't use |
+| **Lyrics** | A full page and a sidebar version that follow the words, with album-colored backdrop, full screen and per-song timing |
+| **Waveform and loops** | The progress bar shows the song's loudness. Loop any section, and jump anywhere with Cmd + J |
+| **Lab** | Live spectrum, spectrogram, stereo picture, loudness (LUFS), true peak, parametric EQ, crossfeed, pitch, and a profile for each output device |
+| **Music DNA** | 28 statistics for any period, past days rebuilt from your plays, automatic eras, a graph explorer, DJ sets, discovery and library checks |
+| **Every Noise tab** | A map of over 6,000 genres with your own coverage on it (you add the genre data yourself) |
+
+![The Lab's Sound page](docs/images/lab-sound.png)
+
+Both pictures use made-up lyrics and a test tone. More in the [feature overview](docs/FEATURES.md).
+
+## Install
+
+These steps are for the author and people with [permission to use the code](#license).
+
+You need macOS 14.4 or later on Apple silicon, the [Spotify desktop app](https://www.spotify.com/download), [Spicetify](https://spicetify.app/docs/getting-started), [Node.js](https://nodejs.org) 22 or later, and Apple's command line tools (`xcode-select --install`).
+
+From the project's folder:
+
+```bash
+./install.sh --check
+```
+
+This changes nothing and tells you what is missing. Then:
+
+```bash
+./install.sh --stats-name YOUR-STATSFM-NAME
+```
+
+Leave out `--stats-name` if you don't use stats.fm. To remove everything, run `./uninstall.sh`. [Full instructions](docs/INSTALL.md), including the Every Noise tab.
+
+## Your privacy
+
+There are no accounts, analytics or servers. Signal talks to Spotify as its own app does, to stats.fm for the public profile you name, and to MusicBrainz only if you agree to an artist lookup. Signal Audio measures sound and records nothing. Details in [SECURITY.md](SECURITY.md).
+
+## Documentation
+
+- **Using it:** [install](docs/INSTALL.md) · [features](docs/FEATURES.md) · [settings](docs/CONFIGURATION.md) · [troubleshooting](docs/TROUBLESHOOTING.md) · [compatibility](docs/COMPATIBILITY.md)
+- **How the numbers are made:** [statistics](docs/STATISTICS.md) · [sound](docs/DSP.md)
+- **Working on it:** [architecture](docs/ARCHITECTURE.md) · [developing](docs/DEVELOPING.md) · [changes](CHANGELOG.md)
+
+## Credits
+
+Signal is original work by its author. It stands on other people's work, above all [Spicetify](https://github.com/spicetify/cli), [stats.fm](https://stats.fm), Glenn McDonald's [Every Noise at Once](https://everynoise.com), and Ahmed Abdelaziz's [Constellation](https://github.com/Prog-Jacob/spicetify-apps). [THIRD_PARTY.md](THIRD_PARTY.md) lists what is original, what isn't, and under which terms.
+
+## License
+
+**All rights reserved.** The code is public so you can read it. It isn't open source: using, copying, changing or sharing it needs the author's written permission, apart from what GitHub's terms allow on GitHub itself. See [LICENSE](LICENSE). Third-party parts keep [their own licenses](THIRD_PARTY.md).

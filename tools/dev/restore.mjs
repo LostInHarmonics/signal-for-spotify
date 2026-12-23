@@ -1,0 +1,7 @@
+// node tools/dev/restore.mjs <file.sigbak> : loads a backup into the running test copy of Spotify, through the app's own restore
+import fs from 'node:fs'
+const t = (await (await fetch('http://127.0.0.1:9229/json')).json()).find(x => x.type === 'page' && /xpui/.test(x.url)), ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r)
+let id = 0; const w = new Map(); ws.onmessage = e => { const d = JSON.parse(e.data); w.get(d.id)?.(d) }
+const run = x => new Promise(r => { w.set(++id, r); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: x, awaitPromise: true, returnByValue: true, replMode: true } })) }).then(d => d.result.exceptionDetails ? 'ERR ' + JSON.stringify(d.result.exceptionDetails.exception) : d.result.result.value)
+const b = fs.readFileSync(process.argv[2]).toString('base64'), N = 2e6; await run('window.__b=[];0'); for (let i = 0; i < b.length; i += N) await run(`__b.push(${JSON.stringify(b.slice(i, i + N))}),0`)
+console.log(await run(`await (async()=>{const s=atob(__b.join('')),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);delete window.__b;const t=performance.now(),h=await __sig.call('restore',{bytes:u},{transfer:[u.buffer]});const a=performance.now();await __sig.shareGenres();const g=performance.now(),st=await __sig.call('status');return JSON.stringify({restoreMs:Math.round(a-t),genresMs:Math.round(g-a),statusMs:Math.round(performance.now()-g),plays:st.plays,genres:st.genres,schema:st.schema,from:h.schema})})()`)); ws.close()

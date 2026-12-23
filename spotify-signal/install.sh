@@ -1,0 +1,13 @@
+#!/bin/zsh
+# Copies SIGNAL into Spicetify and applies it. Run again after a Spotify update.
+set -e
+cd "${0:A:h}"; C="$HOME/.config/spicetify"
+mkdir -p "$C/Themes/Signal"; cp Signal/* "$C/Themes/Signal/"; cp signal.js signal-layout.js signal-colors.js "$C/Extensions/"
+python3 -I - "$C/Extensions/signal-lyrics.js" <<'P'
+import re, sys
+logic = open('lyrics-logic.mjs').read(); names = re.findall(r'^export (?:const|function) (\w+)', logic, re.M); mark = 'null /*LYRICS LOGIC*/'; page = open('signal-lyrics.js').read(); assert page.count(mark) == 1
+open(sys.argv[1], 'w').write(page.replace(mark, '(() => {' + re.sub(r'^export ', '', logic, flags=re.M) + '\nreturn {' + ','.join(names) + '} })()'))
+P
+spicetify config current_theme Signal color_scheme "${1:-SunsetLight}" inject_css 1 replace_colors 1 extensions signal-colors.js extensions signal.js extensions signal-layout.js extensions signal-lyrics.js
+# The first time, or after a Spotify update, Spicetify needs its own backup before it can apply anything
+out=$(spicetify apply --no-restart 2>&1) && print -r -- "$out" | tail -2 || case "$out" in *"backed up"*|*"backup"*) spicetify backup apply --no-restart ;; *) print -r -- "$out"; exit 1 ;; esac

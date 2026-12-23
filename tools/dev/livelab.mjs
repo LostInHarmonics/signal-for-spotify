@@ -1,0 +1,11 @@
+// plays a few seconds and pictures Lab's Sound and EQ pages; puts the song back afterwards. node livelab.mjs <outdir> <ms position to restore>
+import fs from 'fs'
+const [,, out, back] = process.argv, t = (await (await fetch('http://127.0.0.1:9229/json')).json()).find(x => x.type === 'page' && /xpui/.test(x.url)), ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r)
+let id = 0; const wait = new Map(); ws.onmessage = e => { const d = JSON.parse(e.data); wait.get(d.id)?.(d) }
+const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })) }), run = async x => { const r = (await send('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true, replMode: true })).result; return r.exceptionDetails ? 'ERR ' + r.exceptionDetails.exception?.description : r.result?.value }, nap = ms => new Promise(r => setTimeout(r, ms))
+const shot = async n => fs.writeFileSync(`${out}/${n}.png`, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).result.data, 'base64')), tab = n => run(`[...document.querySelectorAll('.lab-tabs button')].find(b=>b.textContent===${JSON.stringify(n)}).click()`)
+await run(`Object.defineProperty(document,'hidden',{get:()=>false,configurable:true})`); await send('Emulation.setDeviceMetricsOverride', { width: 960, height: 1197, deviceScaleFactor: 1, mobile: false })
+await run(`Spicetify.Platform.History.push('/lab')`); await nap(1200); await tab('Sound'); await run('Spicetify.Platform.PlayerAPI.seekTo(60000).then?.(()=>1)'); await run('Spicetify.Platform.PlayerAPI.resume()'); await nap(17000)
+console.log(await run(`({link:__lab.link,flow:__lab.data?.flow,m:__lab.data?.m,s:__lab.data?.s,i:__lab.data?.i,crest:__lab.data?.crest,lra:__lab.data?.lra,on:__lab.data?.on})`)); await shot('live-sound')
+await tab('EQ & pitch'); await nap(1200); await shot('live-eq'); await run('Spicetify.Platform.PlayerAPI.pause()'); await nap(400); await run(`Spicetify.Platform.PlayerAPI.seekTo(${back})`); await nap(500)
+console.log(await run(`[__signal.position(),Spicetify.Platform.PlayerAPI._state.isPaused]`)); await send('Emulation.clearDeviceMetricsOverride'); await run('delete document.hidden'); ws.close()

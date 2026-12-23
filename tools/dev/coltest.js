@@ -1,0 +1,11 @@
+await (async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)),o={},C=window.__colors,css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim(),q=s=>document.querySelector(s);
+const lum=h=>{const f=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*f[0]+.7152*f[1]+.0722*f[2]},con=(a,b)=>{const x=lum(a),y=lum(b);return +((Math.max(x,y)+.05)/(Math.min(x,y)+.05)).toFixed(1)};
+Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});
+o.up=Math.round(performance.now()/1000);o.afterReload=[C.state().scheme,C.state().mode,css('--spice-main')];
+const key=()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'j',metaKey:true,bubbles:true,cancelable:true}));
+const cmd=async t=>{key();await w(250);const i=q('#sig-palette input');i.value=t;i.dispatchEvent(new Event('input',{bubbles:true}));await w(80);const n=q('#sig-list li')?.innerText.replace(/\n/g,' · ');i.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await w(200);return n};
+o.cmd1=[await cmd('colors: meadow'),C.state().scheme,css('--spice-main')];const m0=C.state().mode;o.cmd2=[await cmd('switch light'),m0+'→'+C.state().mode];if(!C.light())C.set({mode:'light'});
+const P=()=>q('#sig-custom'),hit=k=>P().querySelector(`[data-k="${k}"]`).click();__layout.toggle(true);await w(100);
+if(__lab.palette.length){hit('tint');await w(150);o.tint=[__lab.store.get('tint'),css('--spice-button'),con(css('--spice-button'),css('--spice-main')),'dark:'];hit('Modedark');await w(150);o.tint.push(css('--spice-button'),con(css('--spice-button'),css('--spice-main')));hit('Modelight');hit('schemesky');await w(150);o.pickClearsTint=[__lab.store.get('tint'),css('--spice-button'),document.documentElement.style.getPropertyValue('--spice-button')]}
+const cv=q('#sig-wave'),px=()=>{if(!cv?.isConnected)return 'no waveform';const g=cv.getContext('2d'),d=g.getImageData(0,0,cv.width,cv.height).data,s=new Set();for(let x=0;x<cv.width;x+=6){const i=((cv.height>>1)*cv.width+x)*4;if(d[i+3]>200)s.add([d[i],d[i+1],d[i+2]].map(v=>v>>5).join())}return s.size};
+o.waveColors={stripes:px()};hit('stripes');await w(300);o.waveColors.plain=px();hit('stripes');hit('schemesunset');await w(100);o.end=C.state();__layout.toggle(false);delete document.hidden;return o})()
