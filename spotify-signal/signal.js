@@ -221,12 +221,12 @@
   let toastTimer
   function toast(text) { document.getElementById('sig-toast')?.remove(); clearTimeout(toastTimer); document.body.append(h('div', { id: 'sig-toast', role: 'status', textContent: text })); toastTimer = setTimeout(() => document.getElementById('sig-toast')?.remove(), 2200) }
 
-  const chip = h('button', { id: 'sig-chip', type: 'button', title: 'Signal path (I)', 'aria-expanded': 'false', onclick: () => togglePanel() }, h('i'), h('span'))
+  const chip = h('button', { id: 'sig-chip', type: 'button', title: 'Song info and Spotify’s sound (I)', 'aria-expanded': 'false', onclick: () => togglePanel() }, h('i'), h('span'))
   let chipSaid = ''
   function mountChip() {
     const bar = document.querySelector('.main-nowPlayingBar-extraControls') ?? document.querySelector('[data-testid="volume-bar"]')?.parentElement
     if (bar && chip.parentNode !== bar) bar.prepend(chip)
-    const text = sourceText(true), altered = verdict().length > 0, label = `Signal path: ${sourceText()}. ${altered ? 'Altered' : 'Clean'}`
+    const text = sourceText(true), altered = verdict().length > 0, label = `Quality: ${sourceText()}. ${altered ? 'Altered' : 'Clean'}`
     if (chipSaid === text + label) return       // writing the same thing again would make the browser recheck the whole page's styles
     chipSaid = text + label; chip.lastChild.textContent = text; chip.classList.toggle('alt', altered); chip.setAttribute('aria-label', label)
   }
@@ -240,7 +240,7 @@
   let panel = null
   function togglePanel(open = !panel) {
     clearInterval(panelTimer); if (open) panelTimer = setInterval(() => { if (!document.hidden) refresh() }, 4000)
-    if (!open) { panel?.remove(); panel = null } else if (!panel) { panel = h('div', { id: 'sig-panel', role: 'dialog', 'aria-label': 'Signal path' }); document.body.append(panel); draw(); refresh() }
+    if (!open) { panel?.remove(); panel = null } else if (!panel) { panel = h('div', { id: 'sig-panel', role: 'dialog', 'aria-label': 'Song info and Spotify’s sound' }); document.body.append(panel); draw(); refresh() }
     chip.setAttribute('aria-expanded', String(!!panel))
   }
   function draw() {
@@ -248,11 +248,11 @@
     const focus = panel.contains(document.activeElement) ? document.activeElement.dataset.k : null, notes = verdict(), top = panel.scrollTop, { d, week, top: artist } = summary()
     const btn = (k, text, fn) => { const b = h('button', { className: 'sig-btn', type: 'button', onclick: fn }, text); b.dataset.k = k; return b }
     panel.replaceChildren(
-      h('section', {}, h('h3', {}, 'Signal path'), row('Source', sourceText()),
+      h('section', {}, h('h3', {}, 'What Spotify does to the sound'), row('Source', sourceText()),
         STAGES.map(x => { const on = !!path.stages[x.id], b = h('button', { className: 'sig-sw', type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': x.name, title: x.why, onclick: async () => { await quiet(() => x.s.setValue(!on)); await refresh() } }); b.dataset.k = x.id; const r = row(x.id === 'eq' && on && path.flat ? 'Equalizer (flat)' : x.name, b); r.title = x.why; return r }),
         row('Volume', path.volume == null ? '—' : `${Math.round(path.volume * 100)}%`), row('Output', path.device?.name ?? '—'),
-        notes.length ? h('ul', { className: 'sig-notes' }, notes.map(n => h('li', {}, n))) : h('p', { className: 'sig-ok' }, 'No processing found in Spotify'),
-        h('div', { className: 'sig-btns' }, STAGES.some(x => path.stages[x.id]) && btn('clean', 'Switch processing off', cleanPath), store.get('before-clean') && btn('restore', 'Restore', restorePath))),
+        notes.length ? h('ul', { className: 'sig-notes' }, notes.map(n => h('li', {}, n))) : h('p', { className: 'sig-ok' }, 'Spotify leaves the sound as it is'),
+        h('div', { className: 'sig-btns' }, STAGES.some(x => path.stages[x.id]) && btn('clean', 'Switch all off', cleanPath), store.get('before-clean') && btn('restore', 'Restore', restorePath), window.__space && btn('path', 'Whole signal path', () => { togglePanel(false); window.__space.open('lab', 'path') }))),
       h('section', {}, h('h3', {}, 'Track'), facts ? [row('Tempo', `${facts.tempo.toFixed(1)} BPM · ${facts.ts}/4`), row('Key', `${facts.key} · ${facts.camelot}`), row('Average loudness', `${facts.loudness.toFixed(1)} dB`), row('Loudness spread', facts.range == null ? '—' : `${facts.range.toFixed(1)} dB`)] : h('span', { style: 'color:var(--spice-subtext)' }, 'No analysis available for this item')),
       h('section', {}, h('h3', {}, 'A/B loop'), row('Range', loop.a == null ? 'Off' : `${clock(loop.a)} – ${loop.b == null ? '…' : clock(loop.b)}`), h('div', { className: 'sig-btns' }, btn('a', 'Set start  [', () => mark('a')), btn('b', 'Set end  ]', () => mark('b')), loop.a != null && btn('x', 'Clear  \\', () => unloop()))),
       h('section', {}, h('h3', {}, 'Listening'), row('Today', `${span(d.ms)} · ${d.tracks} tracks`), row('Last 7 days', span(week)), artist && row('Most played today', artist), lifetime(), window.__layout && h('div', { className: 'sig-btns' }, btn('custom', 'Customize', () => window.__layout.toggle(true)))))
@@ -264,7 +264,7 @@
   const go = uri => { const [, type, id] = uri?.split(':') ?? []; if (id) P.History.push(`/${type}/${id}`) }
   const meta = () => state().item?.metadata ?? {}
   const COMMANDS = [
-    ['Show signal path', 'Audio', () => togglePanel()], ['Switch processing off', 'Audio', cleanPath], ['Restore previous processing', 'Audio', restorePath],
+    ['Song info and Spotify’s sound', 'Audio', () => togglePanel()], ['Switch Spotify’s sound changes off', 'Audio', cleanPath], ['Restore Spotify’s sound changes', 'Audio', restorePath],
     ['Set loop start', 'Loop', () => mark('a')], ['Set loop end', 'Loop', () => mark('b')], ['Clear loop', 'Loop', () => unloop()], ['Back 5 seconds', 'Play', () => seek(position() - 5000)], ['Ahead 5 seconds', 'Play', () => seek(position() + 5000)],
     ['Customize', 'View', () => window.__layout?.toggle(true)], ['Switch light or dark', 'Colors', () => { const C = window.__colors; C.set({ mode: C.light() ? 'dark' : 'light' }) }], ...(window.__colors?.list ?? []).map(p => [`Colors: ${p.name}`, 'Colors', () => window.__colors.set({ scheme: p.id })]), ['Toggle focus view', 'View', () => focusView()], ['Toggle waveform', 'View', () => { store.set('wave', !store.get('wave', true)); follow() }],
     ['Go to this album', 'Track', () => go(meta().album_uri)], ['Go to this artist', 'Track', () => go(meta().artist_uri)],
@@ -272,7 +272,7 @@
     ['Open Liked Songs', 'Go', () => P.History.push('/collection/tracks')], ['Open queue', 'Go', () => P.History.push('/queue')], ['Open audio settings', 'Go', () => P.History.push('/preferences')],
   ]
   // Workspaces and plugins add their own. Every command can have a key; yours win over the ones that come with it.
-  const added = new Map(), HOTKEYS = { 'Show signal path': 'i', 'Set loop start': '[', 'Set loop end': ']', 'Clear loop': '\\', 'Back 5 seconds': ',', 'Ahead 5 seconds': '.', 'Toggle focus view': 'z' }
+  const added = new Map(), HOTKEYS = { 'Song info and Spotify’s sound': 'i', 'Set loop start': '[', 'Set loop end': ']', 'Clear loop': '\\', 'Back 5 seconds': ',', 'Ahead 5 seconds': '.', 'Toggle focus view': 'z' }
   const everything = () => [...COMMANDS, ...[...added.values()].flat()], keyOf = name => (store.get('keys', {})[name] ?? HOTKEYS[name] ?? everything().find(c => c[0] === name)?.[3] ?? '')
   const commands = {
     all: () => everything().map(([name, hint, run]) => ({ name, hint, run, key: keyOf(name) })), key: keyOf,

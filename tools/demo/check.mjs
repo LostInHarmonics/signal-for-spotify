@@ -1,4 +1,5 @@
 // node tools/demo/check.mjs [folder] [widths] [only] : opens every page outside Spotify with invented data and lists page errors, cut-off text and things that stick out. Saves a picture of each.
+// SCHEME=name picks the colors; LOOK='{"text":1.5,"fill":false}' any other setting of Customize > Colors.
 import fs from 'node:fs'
 import path from 'node:path'
 import { stage } from './stage.mjs'
@@ -7,6 +8,6 @@ const LOOK = `(()=>{const bad=[],root=(document.querySelector('.sig-lift')??docu
 const mode = process.argv[5] ?? 'light', DNA = ['dna', 'habits', 'memory', 'explorer', 'genres', 'sound', 'discover', 'dj', 'library', 'data', 'console'], jobs = [...DNA.map(p => ['dna-' + p, 'dna', { page: p }]), ...[['live', 'live'], ['eq', 'eq'], ['effects', 'effects'], ['dynamics', 'dynamics'], ['path', 'path'], ['fingerprint', 'fingerprint']].map(([k, t]) => ['lab-' + k, 'lab', {}, t]), ['dj', 'dj', {}], ['noise', 'noise', {}], ...['listen', 'studio', 'mix'].map(l => ['space-' + l, 'space', {}, null, l])]
 let bad = 0
 try { for (const w of widths) for (const [name, tab, o, tabName, layout] of jobs) { if (only && !only.some(x => name.startsWith(x))) continue
-  await s.run(`localStorage.setItem('sig2:space:layout:listen',${JSON.stringify(JSON.stringify(layout ?? 'listen'))}),1`).catch(() => {}); await s.open(tab, { scheme: process.env.SCHEME ?? 'violet', mode, width: w, height: 860, ...o }); if (tabName) await s.run(`dispatchEvent(new CustomEvent('signal:lab',{detail:${JSON.stringify(tabName)}})),1`); await s.nap(2600); const e = await s.errors(), l = await s.run(LOOK); if (e || l?.length) bad++; console.log(`${name} ${w}`, e ? `ERRORS ${e.slice(0, 500)}` : '', l?.length ? '\n   ' + l.join('\n   ') : 'ok'); await s.shot(path.join(out, `${name}-${w}${mode === 'light' ? '' : '-' + mode}.png`)) }
+  await s.run(`localStorage.setItem('sig2:space:layout:listen',${JSON.stringify(JSON.stringify(layout ?? 'listen'))}),1`).catch(() => {}); await s.open(tab, { scheme: process.env.SCHEME ?? 'sunset', mode, width: w, height: 860, ...o }); if (process.env.LOOK) await s.run(`__colors.set(${process.env.LOOK}),1`); if (tabName) await s.run(`dispatchEvent(new CustomEvent('signal:lab',{detail:${JSON.stringify(tabName)}})),1`); await s.nap(2600); const e = await s.errors(), l = await s.run(LOOK); if (e || l?.length) bad++; console.log(`${name} ${w}`, e ? `ERRORS ${e.slice(0, 500)}` : '', l?.length ? '\n   ' + l.join('\n   ') : 'ok'); await s.shot(path.join(out, `${name}-${w}${mode === 'light' ? '' : '-' + mode}.png`)) }
 } catch (e) { bad++; console.log(e.stack) } finally { await s.close() }
 process.exit(bad ? 1 : 0)

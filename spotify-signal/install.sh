@@ -9,5 +9,11 @@ logic = open('lyrics-logic.mjs').read(); names = re.findall(r'^export (?:const|f
 open(sys.argv[1], 'w').write(page.replace(mark, '(() => {' + re.sub(r'^export ', '', logic, flags=re.M) + '\nreturn {' + ','.join(names) + '} })()'))
 P
 spicetify config current_theme Signal color_scheme "${1:-SunsetLight}" inject_css 1 replace_colors 1 extensions signal-colors.js extensions signal.js extensions signal-layout.js extensions signal-lyrics.js extensions signal-speed.js extensions signal-space.js
+# Color schemes of your own, if you have any
+[ ! -f schemes.local.js ] || python3 -I - "$C/Extensions/signal-colors.js" <<'P'
+import re, sys
+f = sys.argv[1]; page = open(f).read(); mark = 'null /*LOCAL SCHEMES*/'; assert page.count(mark) == 1
+own = re.sub(r';?\s*$', '', open('schemes.local.js').read()); open(f, 'w').write(page.replace(mark, own))
+P
 # The first time, or after a Spotify update, Spicetify needs its own backup before it can apply anything
 out=$(spicetify apply --no-restart 2>&1) && print -r -- "$out" | tail -2 || case "$out" in *"backed up"*|*"backup"*) spicetify backup apply --no-restart ;; *) print -r -- "$out"; exit 1 ;; esac

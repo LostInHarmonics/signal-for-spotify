@@ -4,7 +4,7 @@ import { createSpotify } from './spotify.mjs'
 import { createScan } from './scan.mjs'
 import { createPasses } from './passes.mjs'
 import { createSamples } from './samples.mjs'
-import { careFor, createTasks } from './care.mjs'
+import { careFor, createTasks, stillVideos } from './care.mjs'
 import { Ring, redact, findProblems, DIAG_VERSION } from '../core/diag.mjs'
 
 /**
@@ -55,7 +55,11 @@ export async function startService() {
   // ---------- power, memory and jobs that run by themselves
   let web = null, moved = Date.now(); const touch = () => { moved = Date.now() }; for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, touch, { passive: true, capture: true })
   const power = () => window.__lab?.power ?? (web ? { low: false, hot: false, battery: { on: !web.charging, level: Math.round(web.level * 100) } } : {})
-  let care = careFor(); function updateCare() { const c = careFor({ mode: state.get('care') ?? 'auto', small: (navigator.hardwareConcurrency || 8) <= 4, away, ...power() }), k = JSON.stringify(c); if (k === JSON.stringify(care) && window.__signalCare) return; care = window.__signalCare = c; document.documentElement.classList.toggle('sig-light-duty', c.step > 0); window.__lab?.setEase?.(c.ease); tell('care', c); dispatchEvent(new Event('signal:care')); tasks?.plan() }
+  // Only silent, looping pictures beside the song are held, never a music video or a podcast. A new one announces itself, so nothing is watched.
+  const held = new Set(), pictures = v => v?.tagName === 'VIDEO' && v.loop && v.muted && !!v.closest('.main-nowPlayingView-container'), standing = () => stillVideos(state.get('videos') ?? 'auto', care)
+  function videos() { if (standing()) document.querySelectorAll('video').forEach(v => { if (pictures(v) && !v.paused) { held.add(v); v.pause() } }); else { for (const v of held) if (v.isConnected) v.play().catch(() => {}); held.clear() } }
+  const began = e => { if (pictures(e.target) && standing()) { held.add(e.target); e.target.pause() } }; document.addEventListener('playing', began, true); state.on('videos', () => videos())
+  let care = careFor(); function updateCare() { const c = careFor({ mode: state.get('care') ?? 'auto', small: (navigator.hardwareConcurrency || 8) <= 4, away, ...power() }), k = JSON.stringify(c); if (k === JSON.stringify(care) && window.__signalCare) return; care = window.__signalCare = c; document.documentElement.classList.toggle('sig-light-duty', c.step > 0); window.__lab?.setEase?.(c.ease); videos(); tell('care', c); dispatchEvent(new Event('signal:care')); tasks?.plan() }
   // A window that is visible but not in use for half a minute gets by with fewer pictures a second
   let away = false, leaving = 0; const gone = () => { clearTimeout(leaving); leaving = setTimeout(() => { away = true; updateCare() }, 3e4) }, back = () => { clearTimeout(leaving); if (away) { away = false; updateCare() } }; addEventListener('blur', gone); addEventListener('focus', back); if (!document.hasFocus()) gone()
   navigator.getBattery?.().then(b => { web = b; for (const n of ['chargingchange', 'levelchange']) b.addEventListener(n, updateCare); updateCare() }).catch(() => {}); addEventListener('signal:power', updateCare); state.on('care', updateCare)
@@ -84,6 +88,6 @@ export async function startService() {
 
   const onError = e => { const f = e.filename ?? e.reason?.stack ?? ''; if (/signal|lab|dna|everynoise/i.test(f)) note('window', e.error ?? e.reason ?? e.message) }
   addEventListener('error', onError); addEventListener('unhandledrejection', onError)
-  window.__sig = { version: VERSION, state, call, on, spotify, scan, samples, givePasses, tasks, care: () => care, slim, topUp, prepare, hold: rpc.hold, shareGenres, diagnostics, note, errors, user, worker: rpc.info, restart: rpc.close, stop() { events?.removeListener?.('update', follow); passes.close(); tasks.stop(); removeEventListener('signal:power', updateCare); removeEventListener('signal:memory', onMemory); removeEventListener('blur', gone); removeEventListener('focus', back); clearTimeout(leaving); for (const t of ['pointerdown', 'keydown', 'wheel']) removeEventListener(t, touch, { capture: true }); for (const t of timers) clearTimeout(t); rpc.close(); if (url) URL.revokeObjectURL(url); removeEventListener('signal:diagnostics', share); removeEventListener('error', onError); removeEventListener('unhandledrejection', onError); listeners.clear() } }
+  window.__sig = { version: VERSION, state, call, on, spotify, scan, samples, givePasses, tasks, care: () => care, slim, topUp, prepare, hold: rpc.hold, shareGenres, diagnostics, note, errors, user, worker: rpc.info, restart: rpc.close, stop() { events?.removeListener?.('update', follow); passes.close(); tasks.stop(); removeEventListener('signal:power', updateCare); removeEventListener('signal:memory', onMemory); document.removeEventListener('playing', began, true); for (const v of held) if (v.isConnected) v.play().catch(() => {}); removeEventListener('blur', gone); removeEventListener('focus', back); clearTimeout(leaving); for (const t of ['pointerdown', 'keydown', 'wheel']) removeEventListener(t, touch, { capture: true }); for (const t of timers) clearTimeout(t); rpc.close(); if (url) URL.revokeObjectURL(url); removeEventListener('signal:diagnostics', share); removeEventListener('error', onError); removeEventListener('unhandledrejection', onError); listeners.clear() } }
   dispatchEvent(new Event('signal:engine'))
 }

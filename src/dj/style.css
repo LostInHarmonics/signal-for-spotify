@@ -41,6 +41,6 @@
 html .dj-sheet .is-flag{position:relative;display:flex;align-items:center;width:100%;min-height:34px;padding:0 46px 0 0;border:0;background:none!important;color:var(--spice-text)!important;text-align:left} .dj-sheet .is-flag::before{content:"";position:absolute;right:0;width:36px;height:21px;border-radius:99px;background:color-mix(in srgb,var(--spice-text) 24%,transparent)} .dj-sheet .is-flag::after{content:"";position:absolute;right:17px;width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:right .18s} .dj-sheet .is-flag[aria-pressed=true]::before{background:var(--spice-button)} .dj-sheet .is-flag[aria-pressed=true]::after{right:2px}
 .dj-says{display:grid;gap:2px} .dj-says .dj-status{margin:0}
 .dna-toggle{display:inline-flex;align-items:center;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer} .dj-bar .dna-toggle{font-weight:600;margin-right:6px}
-.dj-in{isolation:isolate}.dj-over,.dj-zoom{position:relative;z-index:1}.dj-head{z-index:2}
-/* What moves on every frame gets a layer of its own, so nothing around it has to be painted again */
-.dj-platter i,.dj-head,.dj-meter b{will-change:transform}
+.dj-in{isolation:isolate}.dj-over,.dj-zoom{position:relative;z-index:1}.dj-zoom{overflow:hidden;contain:strict}.dj-zoom canvas{display:block;width:300%;height:100%;will-change:transform}.dj-zoom::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--dj-play)}.dj-head{z-index:2}
+/* What moves all the time gets a layer of its own, so nothing around it has to be painted again */
+.dj-platter i,.dj-head{will-change:transform}

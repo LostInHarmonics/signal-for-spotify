@@ -23,6 +23,11 @@ html.sig-light { --sig-nav: color-mix(in srgb, var(--spice-text) 4.5%, transpare
 /* Solid: the same shapes without see-through. Black: for OLED screens, where black pixels are off. */
 html.sig-plain { --sig-pane: var(--spice-main); --sig-card: var(--spice-card); --sig-float: var(--spice-main-elevated); --sig-solid: var(--spice-main); --sig-blur: none; }
 html.sig-black { --sig-nav: #070708; --sig-pane: #000; --sig-solid: #000; --sig-card: #0c0c0d; --sig-float: #101012; --sig-blur: none; --sig-shine: none; }
+/* Color fills the background: strong light behind everything, panels that let it through, and cards that stand clearly apart so text always has a calm surface.
+   The numbers come from signal-colors.js, which checks every text color against the strongest spot. Nothing here moves, so it costs nothing once drawn. */
+html.sig-fill { --sig-pane: color-mix(in srgb, var(--spice-main) calc(100% - var(--sig-through, 44%)), transparent); --sig-card: color-mix(in srgb, var(--spice-card) 90%, transparent); --sig-float: color-mix(in srgb, var(--spice-card) 95%, transparent); --sig-solid: var(--spice-main); --sig-field: color-mix(in srgb, var(--spice-button) 15%, transparent); --sig-field-hover: color-mix(in srgb, var(--spice-button) 26%, transparent); --sig-edge: color-mix(in srgb, var(--spice-button) 26%, transparent); --sig-nav: color-mix(in srgb, var(--spice-card) 55%, transparent); }
+html.sig-fill.sig-black { --sig-float: var(--spice-card); }
+html.sig-fill.sig-plain:not(.sig-black) { --sig-pane: var(--spice-main); --sig-card: var(--spice-card); --sig-float: var(--spice-card); }
 /* Light schemes: Spotify only ships dark, so correct the few colors it fixes itself. */
 html.sig-light { --sig-shadow: 0 16px 44px rgba(var(--spice-rgb-shadow), .2), inset 0 1px 0 rgba(255,255,255,.8); color-scheme: light; }
 html.sig-light.encore-dark-theme, .sig-light .encore-dark-theme, .sig-light .encore-base-set {
@@ -53,6 +58,10 @@ html.sig-light.encore-dark-theme, .sig-light .encore-dark-theme, .sig-light .enc
   radial-gradient(75vw 70vh at 8% -8%, color-mix(in srgb, var(--sig-a, var(--spice-button)) var(--sig-glow, 34%), transparent), transparent 72%),
   radial-gradient(70vw 75vh at 104% 106%, color-mix(in srgb, var(--sig-b, var(--spice-button)) var(--sig-glow, 34%), transparent), transparent 72%), var(--spice-main) !important; }
 .sig-light .Root__top-container { --sig-glow: 30%; } .sig-plain .Root__top-container, .sig-black .Root__top-container { background: var(--spice-main) !important; }
+html.sig-fill .Root__top-container { background:
+  radial-gradient(82vw 88vh at 0% 0%, var(--sig-fill-a), transparent 74%),
+  radial-gradient(78vw 92vh at 100% 100%, var(--sig-fill-b), transparent 74%),
+  radial-gradient(56vw 64vh at 100% 0%, color-mix(in srgb, var(--sig-fill-c) 75%, transparent), transparent 72%), var(--spice-main) !important; }
 .Root__nav-bar, .Root__main-view, .Root__right-sidebar { border-radius: var(--sig-r) !important; background: var(--sig-pane) !important; box-shadow: inset 0 0 0 1px var(--sig-edge), var(--sig-shine); overflow: hidden; }
 .Root__nav-bar > *, .Root__main-view > *, .Root__right-sidebar > *, .Root__right-sidebar aside { border-radius: inherit; }
 .Root__right-sidebar aside, .Root__right-sidebar .main-nowPlayingView-container, .Root__right-sidebar [class*="main-buddyFeed"], .Root__nav-bar .main-yourLibraryX-entryPoints { background: transparent !important; }
@@ -115,7 +124,7 @@ html :is(.dna-btn.is-main, .en-main, .dj-btn.is-main, .lab-btn.is-main) { backgr
 /* Switches, segmented controls and number tiles look the same everywhere. */
 :is(.dna-toggle, .lab-sw) { gap: 10px !important; min-height: 30px; } :is(.dna-toggle, .lab-sw) i { flex: none; position: relative; width: 36px !important; height: 21px !important; border-radius: 99px !important; background: color-mix(in srgb, var(--spice-text) 24%, transparent) !important; transition: background-color .18s; }
 :is(.dna-toggle, .lab-sw) i::after { left: 2px !important; top: 2px !important; width: 17px !important; height: 17px !important; border-radius: 50%; background: #fff !important; box-shadow: 0 1px 3px #0005; transition: transform .18s; } :is(.dna-toggle, .lab-sw)[aria-checked=true] i { background: var(--spice-button) !important; } :is(.dna-toggle, .lab-sw)[aria-checked=true] i::after { left: 2px !important; transform: translateX(15px); }
-:root { --sig-raised: color-mix(in srgb, var(--spice-text) 20%, var(--spice-main)); } html.sig-light { --sig-raised: #fff; }
+:root { --sig-raised: color-mix(in srgb, var(--spice-text) 20%, var(--spice-main)); } html.sig-fill { --sig-raised: color-mix(in srgb, var(--spice-button) 34%, var(--spice-card)); } html.sig-light { --sig-raised: #fff; }
 html :is(.dna-seg, .lab-seg, .sig-seg) { gap: 2px; padding: 2px; border: 0 !important; border-radius: 10px !important; background: var(--sig-field); overflow: visible; } html :is(.dna-seg, .lab-seg, .sig-seg) button { min-height: 26px; margin: 0; padding: 0 11px; border-radius: 8px !important; color: var(--spice-subtext); } html :is(.dna-seg, .lab-seg, .sig-seg) button:hover { color: var(--spice-text); }
 html :is(.dna-seg, .lab-seg, .sig-seg) button[aria-pressed=true] { background: var(--sig-raised) !important; color: var(--spice-text) !important; font-weight: 600; box-shadow: 0 1px 3px #0003; }
 html .dna-metrics { gap: 14px 18px; margin: 4px 0 10px; padding: 0; } html .dna-metric { padding: 0; box-shadow: none; } html .dna-metric:hover { background: none; } html :is(.dna-metric b, .dna-hero b, .dna-big, .dna-levels b, .lab-tile b) { font-family: inherit; font-variant-numeric: tabular-nums; letter-spacing: -.01em; } html .dna-metric b { font-size: 20px; font-weight: 650; line-height: 1.3; } html .dna-hero b { font-size: 24px; font-weight: 700; }
@@ -127,3 +136,10 @@ html :is(.dna-row, .dna-set li, .lab-item, .dj-row) { border-bottom-color: color
 #sig-custom header { background: transparent !important; position: static !important; }
 @media (prefers-reduced-transparency: reduce) { :root { --sig-pane: var(--spice-main); --sig-card: var(--spice-card); --sig-float: var(--spice-main-elevated); --sig-blur: none; } }
 @media (prefers-contrast: more) { :root { --sig-edge: var(--spice-subtext); } }
+
+/* ---------- easier to read: nothing on Signal's pages is small and faint at once */
+:where(.dna-root, .lab-root, .dj-root, .en-root, .sig-nav, #sig-custom, #sig-panel, #sig-speed) { font-weight: 450; -webkit-font-smoothing: antialiased; }
+html.sig-light :where(.dna-root, .lab-root, .dj-root, .en-root, .sig-nav, #sig-custom, #sig-panel, #sig-speed) { font-weight: 500; }
+html :is(.dna-metric span, .dna-metric small, .dna-hero span, .lab-tile span, .lab-tile small, .dna-note, .lab-note, .lab-text, .dna-row small, .dj-name small, .dna-val, .lab-dim) { color: var(--spice-subtext); font-size: 14px; line-height: 1.4; }
+html :is(.sig-nav h2, .dna-body h3, .lab-card h3) { color: var(--spice-text); font-weight: 650; }
+html :is(.dna-seg, .lab-seg, .sig-seg) button { font-weight: 550; } .dna-more { opacity: .85; }

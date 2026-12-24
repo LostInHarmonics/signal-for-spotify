@@ -12,7 +12,7 @@ import { discoverPage } from './discover.mjs'
 import { consolePage } from './console.mjs'
 import { habitsPage } from './habits.mjs'
 
-const PAGES = [['dna', 'Overview', dnaPage], ['habits', 'Habits', habitsPage], ['memory', 'Memory', memoryPage], ['explorer', 'Connections', explorerPage], ['genres', 'Genres', genresPage], ['sound', 'Songs', soundPage], ['discover', 'Discover', discoverPage], ['dj', 'Set planner', djPage], ['library', 'Library check', libraryPage], ['data', 'Listening data', dataPage, true], ['console', 'System', consolePage, true]]
+const PAGES = [['dna', 'Overview', dnaPage], ['habits', 'Habits', habitsPage], ['memory', 'Memory', memoryPage], ['explorer', 'Connections', explorerPage], ['genres', 'Genres', genresPage], ['sound', 'Songs', soundPage, true], ['discover', 'Discover', discoverPage], ['dj', 'Set planner', djPage], ['library', 'Library check', libraryPage, true], ['data', 'Listening data', dataPage, true], ['console', 'System', consolePage, true]]
 
 function mount(outer) {
   const F = frame(outer, 'dna', 'dna-root'), root = F.root

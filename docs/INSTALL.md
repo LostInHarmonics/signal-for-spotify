@@ -159,4 +159,4 @@ For plain Spotify, also run `spicetify restore`. Your history stays in Spotify's
 spicetify restore
 ```
 
-More in [troubleshooting](TROUBLESHOOTING.md). [Compatibility](COMPATIBILITY.md) lists the versions that have been tried.
+**All set?** The [tutorial](TUTORIAL.md) walks through every page. More help is in [troubleshooting](TROUBLESHOOTING.md). [Compatibility](COMPATIBILITY.md) lists the versions that have been tried.

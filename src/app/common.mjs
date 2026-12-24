@@ -34,7 +34,7 @@ export const openSong = x => x.id ? sig().spotify.open('spotify:track:' + x.id) 
 export const openAlbum = x => x.id ? sig().spotify.open('spotify:album:' + x.id) : sig().spotify.search(x.n)
 
 /** Shown instead of a page until there is a history to work with. */
-export const needHistory = go => h('div.dna-start', {}, h('h2', {}, 'Bring in your listening history first'), note('This page works from your individual plays. Import them once from stats.fm or from the files Spotify sends you. Everything stays on this Mac.'), button('Go to Data', () => go('data'), { cls: '.is-main' }))
+export const needHistory = go => h('div.dna-start', {}, h('h2', {}, 'Bring in your listening history first'), note('This page works from your individual plays. Import them once from stats.fm or from the files Spotify sends you. Everything stays on this Mac.'), button('Open Listening data', () => go('data'), { cls: '.is-main' }))
 
 /** Finds Spotify links for songs that only have a name. A link is kept only if title, version, artist and length (within 3 seconds) agree. */
 export async function linkSongs({ period, limit = 300, signal, tell }) {

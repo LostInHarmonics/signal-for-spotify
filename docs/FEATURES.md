@@ -1,5 +1,7 @@
 # Features
 
+Everything Signal can do, in short. The [tutorial](TUTORIAL.md) shows how, step by step.
+
 All of Signal's pages share one sidebar. Open it with the waveform button above your library, or press Cmd + J and type a page's name.
 
 ## You
@@ -52,9 +54,9 @@ These pages need Signal Audio, a small menu bar app that is installed with the r
 
 **Listening data.** Import, progress, what is known and what is missing, backup and restore.
 
-**System.** What Signal costs in power, processor and memory. Battery care, background jobs, a player in the menu bar, and what you play on Discord (with your own application ID).
+**System.** What Signal costs in power, processor and memory. Battery care, which also rests Spotify's looping cover videos while you use another app, background jobs, a player in the menu bar, and what you play on Discord (with your own application ID).
 
-**Customize.** Eleven color schemes, each light, dark or true black, glass or solid panels, larger text, the library column, hidden parts of Spotify, your own keys, and plugins.
+**Customize.** Eleven color schemes, each light, dark or true black, that fill the whole window or stay calm; [schemes of your own](CONFIGURATION.md#color-schemes-of-your-own); glass or solid panels, larger text, the library column, hidden parts of Spotify, your own keys, and plugins.
 
 ## In Spotify itself
 

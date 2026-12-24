@@ -6,6 +6,11 @@ export function careFor({ mode = 'auto', low = false, hot = false, battery = nul
   const on = !!battery?.on, level = battery?.level ?? 100, tight = low || hot || on && level <= 20, step = mode === 'full' ? 0 : mode === 'light' ? 2 : tight || on && away ? 2 : on || small || away ? 1 : 0
   return { step, frame: [0, 30, 62][step], ease: [1, 2, 4][step], background: mode === 'full' || mode === 'auto' && !on && !tight, why: mode === 'full' ? 'Always full speed' : mode === 'light' ? 'Always light' : low ? 'Low Power Mode is on' : hot ? 'Your Mac is hot' : on && level <= 20 ? `Battery at ${level}%` : on ? 'On battery' : away ? 'You’re using another app' : small ? 'This Mac has few processor cores' : 'Plugged in' }
 }
+/**
+ * Whether Spotify's looping cover videos should stand still. They take more power than everything else on the screen together.
+ * how: 'auto' while another app is in front, on battery, or when power is short; 'play' never; 'still' always.
+ */
+export const stillVideos = (how, care) => how === 'still' || how !== 'play' && care.step > 0
 /** Watts to percent of a full charge an hour. Null when either isn't known. */
 export const perHour = (mw, wh) => mw >= 0 && wh > 0 ? mw / 1000 / wh * 100 : null
 

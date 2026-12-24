@@ -19,7 +19,7 @@
 .en-hit.is-hit,.en-hit:hover{background:var(--spice-highlight-elevated)}
 .en-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 .en-map{position:relative;contain:layout style}
-.en-genre{position:absolute;padding:0 2px;margin:0;border:0;background:none;font-family:"Gill Sans",sans-serif;line-height:1.2;white-space:nowrap;cursor:pointer;color:color-mix(in oklab,var(--c) 68%,var(--en-mix))}
+.en-genre{position:absolute;padding:0 2px;margin:0;border:0;background:none;font-family:"Gill Sans",sans-serif;line-height:1.2;white-space:nowrap;cursor:pointer;color:color-mix(in oklab,var(--c) 50%,var(--en-mix))}
 .en-genre:hover{color:var(--spice-text);background:var(--spice-highlight-elevated);z-index:2}
 .en-genre.is-on{color:var(--spice-main);background:var(--spice-button);z-index:3}
 .en-genre.is-playing::before{content:"♫ "}
@@ -39,7 +39,7 @@
 .en-btn[aria-pressed=true]{border-color:var(--spice-button);color:var(--spice-button)}
 .en-heat{display:flex;align-items:center;gap:12px;padding:8px 14px;border-bottom:1px solid var(--spice-highlight-elevated);font-size:13px;color:var(--spice-subtext)}
 .en-heat b{font-size:16px;color:var(--spice-text);white-space:nowrap}.en-heat span{flex:1}
-.is-heat .en-genre{opacity:.42}.is-heat .en-genre:hover,.is-heat .en-genre.is-on,.is-heat .en-genre.is-playing{opacity:1}
+.is-heat .en-genre{opacity:.72}.is-heat .en-genre:hover,.is-heat .en-genre.is-on,.is-heat .en-genre.is-playing{opacity:1}
 .is-heat .en-genre.is-warm{opacity:1;color:var(--spice-text);background:color-mix(in srgb,var(--spice-button) calc(var(--h)*var(--en-glow)),transparent);box-shadow:0 0 14px color-mix(in srgb,var(--spice-button) calc(var(--h)*var(--en-glow)),transparent)}
 .is-heat .en-genre.is-on{color:var(--spice-main);background:var(--spice-text)}
 .en-strip{position:absolute;right:16px;top:108px;bottom:44px;width:64px;height:calc(100% - 152px);background:color-mix(in srgb,var(--spice-main) 90%,transparent);border:1px solid var(--spice-highlight-elevated);cursor:pointer;z-index:3}

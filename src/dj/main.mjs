@@ -20,12 +20,14 @@ function knob(name, { min, max, base = 0, show = v => num(v, 0), get, set }) {
 const range = (label, min, max, step, value, oninput, reset) => h('input', { type: 'range', min, max, step, value, 'aria-label': label, title: label, oninput: e => oninput(+e.target.value), ondblclick: e => { if (reset !== undefined) { e.target.value = reset; oninput(reset) } }, onkeydown: e => e.stopPropagation() })
 const dB = v => v <= -39.5 ? 'off' : `${v > 0 ? '+' : ''}${num(v, 0)} dB`
 
+const engine = (P, lab) => createEngine({ P, lab, sig, position: () => window.__signal.position(), store: STORE, say: toast, tell: () => { for (const f of [...(window.__djViews ??= new Set())]) f() } })
+const sig = () => window.__sig        // out here, because the engine lives longer than a page and would keep the first one in memory
 function mount(outer) {
   const F = frame(outer, 'dj', 'dj-root'), root = F.root; F.at('', 'Decks')
-  const P = Spicetify.Platform, lab = window.__lab, undo = [], sig = () => window.__sig; let gone = false
+  const P = Spicetify.Platform, lab = window.__lab, undo = []; let gone = false
   if (!lab?.setDesk) { put(root, F.head, h('div.dj-start', {}, h('h2', {}, 'The DJ tab needs the Lab extension'), h('p', {}, 'Run the installer again, then restart Spotify.'))); return () => {} }
   // The decks live on when you leave the tab, so a mix never stops because you looked at something else.
-  const dj = window.__dj ??= createEngine({ P, lab, sig, position: () => window.__signal.position(), store: STORE, say: toast, tell: () => { for (const f of [...(window.__djViews ??= new Set())]) f() } }), E = dj
+  const dj = window.__dj ??= engine(P, lab), E = dj
   const views = window.__djViews ??= new Set()
 
   /** Every control a controller or key can use: { name, set, min, max } or { name, press, release }. */
@@ -53,13 +55,27 @@ function mount(outer) {
     else for (let i = Math.max(0, d.beats.findIndex(b => b >= left)); i < d.beats.length && i >= 0 && d.beats[i] < left + span; i++) { const bar = d.barSet?.has(i); g.fillRect(at(d.beats[i]), bar ? 0 : hh * 0.8, bar ? 2 * r : r, hh) }
     g.fillStyle = shades['--dj-play']; if (!loop) for (const q of d.cues) if (q.t > left && q.t < left + span) g.fillRect(at(q.t) - r, 0, 2 * r, hh * 0.3)
   }
-  /** The scrolling waveform. Three windows of it are drawn ahead into a picture of their own, and each frame only copies the part that shows: one copy instead of a thousand bars. */
-  const ahead = new WeakMap()
-  function zoom(c, d, t, loop) {
-    const [g, w, hh, r] = fit(c), left = t - SPAN / 2; if (!d.segs || !w) { g.clearRect(0, 0, w, hh); return ahead.delete(c) }
-    const key = [w, hh, r, d.segs, d.beats, d.barSet, d.cues, d.cues.length, shades, loop?.start, loop?.end, loop?.count]; let s = ahead.get(c)
-    if (!s || key.some((v, i) => v !== s.key[i]) || left < s.from || left + SPAN > s.from + 3 * SPAN) { const pic = s?.pic ?? document.createElement('canvas'); if (pic.width !== w * 3 || pic.height !== hh) { pic.width = w * 3; pic.height = hh } const from = left - SPAN * 0.25, p = pic.getContext('2d'); p.clearRect(0, 0, w * 3, hh); stretchOf(p, w * 3, hh, r, d, from, 3 * SPAN, loop); ahead.set(c, s = { key, from, pic }) }
-    g.clearRect(0, 0, w, hh); g.drawImage(s.pic, Math.round((left - s.from) / SPAN * w), 0, w, hh, 0, 0, w, hh); g.fillStyle = shades['--dj-play']; g.fillRect(w / 2 - r, 0, 2 * r, hh)
+  /**
+   * Lets the graphics chip move something by itself. Nothing runs on this page while it moves; now and then its place is compared with the song's and put right.
+   * to(key, frames, span, at, pace, round): `frames` are passed in `span` seconds of the song, we are `at` seconds into them, and the song runs at `pace` (0: stands still).
+   */
+  function glide(e) {
+    let a = null, k = ''
+    return { to(key, frames, span, at, pace, round) {
+      if (key !== k) { a?.cancel(); k = key; a = e.animate(frames, { duration: span * 1000, iterations: round ? Infinity : 1, fill: 'both' }); a.pause(); a.currentTime = at * 1000 }
+      if (!pace) { if (a.playState !== 'paused') a.pause(); if (Math.abs(a.currentTime - at * 1000) > 1) a.currentTime = at * 1000; return }
+      if (a.playbackRate !== pace) a.playbackRate = pace; const T = span * 1000, off = round ? ((a.currentTime - at * 1000) % T + T * 1.5) % T - T / 2 : a.currentTime - at * 1000
+      if (Math.abs(off) > 20) a.currentTime = at * 1000; if (a.playState !== 'running' && (round || at < span)) a.play()
+    }, stop() { a?.cancel(); a = null; k = '' } }
+  }
+  /** The scrolling waveform: three windows of it are drawn ahead as one picture, which then slides along. A loop short enough to fit goes round without being drawn again. */
+  const ahead = new WeakMap(); let drawnNo = 0
+  function zoom(box, slide, d, t, loop, pace) {
+    const c = box.firstChild; let z = sized.get(box); if (!z) { const r = Math.min((devicePixelRatio || 1) * (box.currentCSSZoom || 1), 5400 / (box.clientWidth || 1)); z = [Math.round(box.clientWidth * r), Math.round(box.clientHeight * r), r, box.clientWidth]; if (z[0]) sized.set(box, z); watchSize.observe(box) }      // a picture wider than 16,384 dots can't live on the graphics chip
+    const [w, hh, r, wide] = z, left = t - SPAN / 2; if (!d.segs || !w) { if (ahead.has(box)) { ahead.delete(box); slide.stop(); c.width = 0 } return }
+    const L = loop ? loop.end - loop.start : 0, round = L > 0 && L <= 2 * SPAN, key = [w, hh, d.segs, d.beats, d.barSet, d.cues, d.cues.length, shades, loop?.start, loop?.end, loop?.count]; let s = ahead.get(box)
+    if (!s || key.some((v, i) => v !== s.key[i]) || !round && (left < s.from || left > s.from + 2 * SPAN - 0.3)) { const from = round ? loop.start - SPAN / 2 : left - SPAN * 0.25, g = c.getContext('2d'); if (c.width !== w * 3 || c.height !== hh) { c.width = w * 3; c.height = hh } else g.clearRect(0, 0, w * 3, hh); stretchOf(g, w * 3, hh, r, d, from, 3 * SPAN, loop); ahead.set(box, s = { key, from, no: ++drawnNo }) }
+    const span = round ? L : 2 * SPAN; slide.to('w' + s.no, [{ transform: 'translate3d(0,0,0)' }, { transform: `translate3d(${-span / SPAN * wide}px,0,0)` }], span, Math.max(0, left - s.from), pace, round)
   }
 
   // ---- a deck
@@ -94,16 +110,22 @@ function mount(outer) {
       const w = `${s?.uri}|${!!d.segs}|${d.cues.length}|${fit(wave)[1]}|${JSON.stringify(shades)}`; if (w !== painted && fit(wave)[1]) { painted = w; overview(wave, d) }
       if (vol !== document.activeElement) vol.value = d.strip.gain
     }
-    /** What moves while music plays. */
+    /** What moves while music plays: the pictures glide by themselves, this only keeps them in step and writes what changed. */
+    const glides = { wave: null, head: glide(head), plate: glide(platter.lastChild) }
     function move() {
-      const d = D(), live = i === E.live, looping = i === E.loopDeck && d.loop, t = looping ? d.loop.start + (E.mixer ? E.mixer.phase + (performance.now() - E.mixer.at) / 1000 * E.rate : 0) % (d.loop.end - d.loop.start) * (d.loop.pace ?? E.pace()) : live ? E.pos() : d.entry ?? 0, len = (d.song?.d ?? 0) / 1000
-      head.style.transform = `translateX(${len ? Math.min(1, t / len) * long : 0}px)`; const text = d.song ? looping && !live ? `loop ${d.loop.count || ''}` : `-${lasts(Math.max(0, len - t) * 1000)}` : ''; write(left, text)
+      const d = D(), live = i === E.live, looping = i === E.loopDeck && d.loop, k1 = looping ? d.loop.pace ?? E.pace() : E.pace(), L = looping ? d.loop.end - d.loop.start : 0, t = looping ? d.loop.start + (E.mixer ? E.mixer.phase + (performance.now() - E.mixer.at) / 1000 * E.rate : 0) % (L / k1) * k1 : live ? E.pos() : d.entry ?? 0, len = (d.song?.d ?? 0) / 1000
+      const pace = looping ? (E.mixer ? E.rate * k1 : 0) : live && !E.paused() ? k1 : 0, from = looping ? d.loop.start : 0, over1 = looping ? L : len
+      if (len && long) glides.head.to(`${d.song.uri}|${long}|${from}|${over1}`, [{ transform: `translateX(${from / len * long}px)` }, { transform: `translateX(${Math.min(1, (from + over1) / len) * long}px)` }], over1, Math.max(0, t - from), pace, !!looping); else glides.head.stop()
+      const text = d.song ? looping && !live ? `loop ${d.loop.count || ''}` : `-${lasts(Math.max(0, len - t) * 1000)}` : ''; write(left, text)
       const c = E.chord(i, t), says = c ? `${c.now}${c.next && c.left < 4 ? ` → ${c.next}` : ''}` : ''; if (says !== sung) { sung = says; write(chord, says); chord.style.opacity = c ? 0.45 + 0.55 * c.sure : 0 }
-      platter.lastChild.style.transform = `rotate(${(t * 200) % 360}deg)`; const groove = (len ? 47 - 22 * Math.min(1, t / len) : 47).toFixed(1) + '%'; if (groove !== at47) { at47 = groove; platter.firstChild.style.setProperty('--at', groove) } meter.firstChild.style.transform = `scaleY(${E.on ? Math.min(1, d.level) : 0})`; zoom(mini.c, d, t, looping ? d.loop : null)
+      if (!E.opt.pads) { glides.plate.to('p', [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 1.8, t % 1.8, window.__signalCare?.step > 1 ? 0 : pace, true); const groove = (len ? 47 - 22 * Math.min(1, t / len) : 47).toFixed(1) + '%'; if (groove !== at47) { at47 = groove; platter.firstChild.style.setProperty('--at', groove) } }
+      level(); zoom(mini.c, glides.wave ??= glide(mini.c.firstChild), d, t, looping || null, pace)
     }
-    return { top, over, parts, body, channel, mini, draw, move, i, knobs }
+    let shown = -1; const level = () => { const v = E.on ? Math.round(Math.min(1, D().level) * 40) / 40 : 0; if (v !== shown) { shown = v; meter.firstChild.style.transform = `scaleY(${v})` } }
+    undo.push(() => { for (const g of Object.values(glides)) g?.stop() })      // a movement without an end would keep the whole page in memory
+    return { top, over, parts, body, channel, mini, draw, move, level, i, knobs }
   }
-  const decks = [deck(0), deck(1)]; decks.forEach(d => { d.mini.c = canvas('dj-zoom') })
+  const decks = [deck(0), deck(1)]; decks.forEach(d => { d.mini.c = h('div.dj-zoom', { 'aria-hidden': 'true' }, h('canvas')) }); E.meters = () => { if (!document.hidden) for (const d of decks) d.level() }
 
   // ---- the middle
   const fader = range('Crossfader', -1, 1, 0.01, E.opt.x, v => E.fader(Math.abs(v) < 0.04 ? 0 : v), 0); fader.classList.add('dj-fader'); own(fader, 'fader', { name: 'Crossfader', min: -1, max: 1, get: () => E.opt.x, set: v => E.fader(Math.abs(v) < 0.03 ? 0 : v) })
@@ -192,18 +214,17 @@ function mount(outer) {
   // ---- everything together
   for (const d of decks) for (const e of [d.body, d.top]) { e.addEventListener('dragover', ev => { if (ev.dataTransfer.types.includes('application/x-signal-song')) { ev.preventDefault(); d.body.classList.add('is-over') } }); e.addEventListener('dragleave', () => d.body.classList.remove('is-over')); e.addEventListener('drop', ev => { d.body.classList.remove('is-over'); const s = ev.dataTransfer.getData('application/x-signal-song'); if (s) { ev.preventDefault(); E.load(d.i, JSON.parse(s)) } }) }
   F.slot.append(bar); root.append(h('div.dj-in', {}, h('div.dj-heads', {}, ...decks.map(d => h('div', {}, d.top, d.over, d.parts))), h('div.dj-zooms', {}, ...decks.map(d => d.mini.c)), h('div.dj-desk', {}, decks[0].body, h('div.dj-mixer', {}, decks[0].channel, decks[1].channel, h('div.dj-cross', {}, h('span', {}, '1'), fader, h('span', {}, '2'))), decks[1].body), extras, profBox, h('div.dj-says', {}, status, planBox), h('div.dj-library', {}, side, h('div.dj-songs', {}, h('div.dj-line.dj-find', {}, title, count, tools, fitting, narrow, find), heads, list))))
-  let raf = 0, soon = 0, pause = 0; const draw = () => { if (gone || soon) return; soon = requestAnimationFrame(() => { soon = 0; if (gone) return; decks.forEach(d => d.draw()); drawMiddle(); planned = 0; drawPlan(); const s = E.D[E.live].song, k = `${s?.uri}|${s?.bpm}`; if (k !== seenLive) { seenLive = k; if (source === 'played') open('played'); else if (rows.length) drawRows(); refreshLikes() } if (teach) midiSays(); moving() }) }
-  /** Draws only while something moves and the window can be seen. */
+  let soon = 0, pause = 0; const draw = () => { if (gone || soon) return; soon = requestAnimationFrame(() => { soon = 0; if (gone) return; decks.forEach(d => d.draw()); drawMiddle(); planned = 0; drawPlan(); const s = E.D[E.live].song, k = `${s?.uri}|${s?.bpm}`; if (k !== seenLive) { seenLive = k; if (source === 'played') open('played'); else if (rows.length) drawRows(); refreshLikes() } if (teach) midiSays(); moving() }) }
+  /** Keeps everything in step while something moves and the window can be seen: eight times a second, more often during a mix. */
   function moving() {
-    cancelAnimationFrame(raf); clearTimeout(pause); if (gone || document.hidden) return; let middle = 0
-    // The next frame is asked for just before it is due. Asking on every one would make a 120 Hz screen prepare twice as many as are drawn.
-    const f = now => { if (gone || document.hidden) return; decks.forEach(d => d.move()); more.forEach(e => e.move()); drawPlan(); if (E.mix) { if (now - middle > 120) { middle = now; drawMiddle() } else if (+fader.value !== E.opt.x) fader.value = E.opt.x } if (!E.paused() || E.mix) pause = setTimeout(() => { raf = requestAnimationFrame(f) }, 10 + (E.mix ? 0 : window.__signalCare?.frame ?? 0)) }; raf = requestAnimationFrame(f)
+    clearTimeout(pause); if (gone || document.hidden) return; let middle = 0
+    const f = () => { if (gone || document.hidden) return; const now = performance.now(); decks.forEach(d => d.move()); more.forEach(e => e.move()); drawPlan(); if (E.mix) { if (now - middle > 120) { middle = now; drawMiddle() } else if (+fader.value !== E.opt.x) fader.value = E.opt.x } if (!E.paused() || E.mix) pause = setTimeout(f, E.mix ? 40 : 125 * (1 + (window.__signalCare?.step ?? 0))) }; f()
   }
   views.add(draw); views.add(echo); undo.push(() => views.delete(echo)); undo.push(() => views.delete(draw), lab.on(frame => frame || draw())); const ro = new ResizeObserver(() => draw()); ro.observe(root); undo.push(() => ro.disconnect(), () => F.stop())
   const seen = () => draw(), colors = () => { readShades(); draw() }; document.addEventListener('visibilitychange', seen); addEventListener('signal:colors', colors); addEventListener('signal:tint', colors); undo.push(() => { document.removeEventListener('visibilitychange', seen); removeEventListener('signal:colors', colors); removeEventListener('signal:tint', colors) }); readShades(); draw(); drawSide()
   const begin = () => { if (!gone) open(source) }; if (window.__sig) begin(); else addEventListener('signal:engine', begin, { once: true })
   P.RootlistAPI.getContents().then(r => { const walk = l => { for (const x of l ?? []) x.type === 'folder' ? walk(x.items) : /^spotify:playlist:/.test(x.uri) && lists.push([x.uri, x.name]) }; walk(r?.items); if (!gone) drawSide() }).catch(() => {})
-  return () => { gone = true; cancelAnimationFrame(raf); clearTimeout(pause); stop?.abort(); undo.forEach(f => f()) }
+  return () => { gone = true; clearTimeout(pause); E.meters = null; stop?.abort(); undo.forEach(f => f()) }
 }
 function Dj() { const R = Spicetify.React, ref = R.useRef(null); R.useLayoutEffect(() => { let off = null, dead = false; const go = () => { if (dead) return; if (window.__signal && window.__lab && window.__sig) off = mount(ref.current); else setTimeout(go, 250) }; go(); return () => { dead = true; off?.() } }, []); return R.createElement('section', { className: 'sig-app', ref, 'aria-label': 'DJ' }) }
 export const render = () => Spicetify.React.createElement(Dj)

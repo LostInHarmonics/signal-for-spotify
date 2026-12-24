@@ -5,7 +5,7 @@ set -e
 if [ "$1" != --anyway ] && pgrep -x Spotify >/dev/null && pgrep -x SignalAudio >/dev/null && [ "$(osascript -e 'tell application "Spotify" to return player state as string' 2>/dev/null)" = playing ]; then echo "Spotify is playing. Pause it and run this again."; exit 3; fi
 cd "${0:A:h}"; A="$HOME/Applications/Signal Audio.app"; K="$HOME/Library/Application Support/Signal Audio"
 mkdir -p "$K"; [ -s "$K/key" ] || { umask 077; openssl rand -hex 32 > "$K/key"; }; chmod 600 "$K/key"
-B=$(mktemp -d); swiftc -O -o "$B/SignalAudio" dsp.swift slow.swift fx.swift desk.swift studio.swift master.swift rate.swift cue.swift formant.swift vitals.swift presence.swift mini.swift ears.swift analysis.swift engine.swift server.swift main.swift
+B=$(mktemp -d); swiftc -O -wmo -o "$B/SignalAudio" dsp.swift slow.swift fx.swift desk.swift studio.swift master.swift rate.swift cue.swift formant.swift vitals.swift presence.swift mini.swift ears.swift analysis.swift engine.swift server.swift main.swift
 # Finished and signed before it takes the old one's place, so macOS never starts a half-made copy
 N="$B/Signal Audio.app"; mkdir -p "$N/Contents/MacOS"; cp "$B/SignalAudio" "$N/Contents/MacOS/"
 cat > "$N/Contents/Info.plist" <<'P'

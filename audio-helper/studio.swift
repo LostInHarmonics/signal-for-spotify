@@ -151,7 +151,7 @@ final class Studio {
     private(set) var stems: Stems?; private var roomFix: Convolver?, reverseFx: Convolver?, nextReverse: Convolver?, reverseLen = 0.0
     private let hall: Hall, tapeLine: Line, wait: Line, eq = UnsafeMutablePointer<Biquad>.allocate(capacity: 40)
     private var amount = (rev: 0.0, back: 0.0, tape: 0.0, wow: 0.0, flut: 0.0, width: 1.0), phase = (0.0, 0.0, 0.0), drift = 0.0, warm = (0.0, 0.0), duck = 1.0, head = 1.0, headWant = 1.0, live = [Bool](repeating: false, count: 40), msOn = false
-    private var kd = (Biquad(), Biquad()), kw = (Biquad(), Biquad()), eDry = 0.0, eWet = 0.0, fade = 0.0, dryGain = 1.0, trim = 1.0; private let dryWait: Line, beside = Line(Convolver.block + 8); private var blend = 1.0
+    private var kd = (Biquad(), Biquad()), kw = (Biquad(), Biquad()), eDry = 0.0, eWet = 0.0, fade = 0.0, dryGain = 1.0, trim = 1.0; private let dryWait: Line, beside = Line(Convolver.block + 8); private var blend = 1.0, turn = 0, aim = 1.0
     static let centers = (0..<31).map { 1000 * pow(10, (Double($0) - 17) / 10) }       // a third of an octave apart, 20 Hz to 20 kHz
     init(_ fs: Double) { self.fs = fs; hall = Hall(fs); tapeLine = Line(Int(0.05 * fs)); wait = Line(Int(1.7 * fs)); dryWait = Line(Int(2.4 * fs)); eq.initialize(repeating: Biquad(), count: 40); kd = Biquad.kWeighting(fs); kw = kd }
     deinit { eq.deallocate() }
@@ -187,8 +187,12 @@ final class Studio {
         take(); let hold = Int(lag * fs); for i in 0..<n { dryWait.put(Double(l[i]), Double(r[i])); fade += 0 }
         if set.stems, let s = stems { s.run(l, r, n) }
         let k = 1 / (0.04 * fs), slow = 1 / (1.5 * fs), wrap = set.wow > 0 || set.flutter > 0 || amount.wow > 1e-4 || amount.flut > 1e-4, back = 1 / (0.25 * fs), rising = set.reverse > 0 && reverseFx != nil, revWait = rising ? Int(set.reverseTime * fs) + Convolver.block : 0
+        // once every control has arrived where it was set, they needn't be moved any more
+        let far = max(abs(set.reverb - amount.rev), abs(set.reverse - amount.back), abs(set.tape - amount.tape), abs(set.wow - amount.wow), abs(set.flutter - amount.flut), abs(set.width - amount.width), abs(headWant - head)), gliding = far > 1e-7
+        // Loudness before and after is an average over a second and a half. Looking at part of the time gives the same average for less work. The filters get a moment to settle before their answer counts.
+        let from = turn; turn = (turn + n) % 8192; let look = from < 3072 && far < 0.02, slower = slow * 3        // not while a control is still on its way
         for i in 0..<n {
-            amount.rev += (set.reverb - amount.rev) * k; amount.back += (set.reverse - amount.back) * k; amount.tape += (set.tape - amount.tape) * k; amount.wow += (set.wow - amount.wow) * k; amount.flut += (set.flutter - amount.flut) * k; amount.width += (set.width - amount.width) * k; head += (headWant - head) * k
+            if gliding { amount.rev += (set.reverb - amount.rev) * k; amount.back += (set.reverse - amount.back) * k; amount.tape += (set.tape - amount.tape) * k; amount.wow += (set.wow - amount.wow) * k; amount.flut += (set.flutter - amount.flut) * k; amount.width += (set.width - amount.width) * k; head += (headWant - head) * k }
             var x = Double(l[i]), y = Double(r[i])
             if wrap {        // an uneven motor: a slow drift, a fast tremble, and a little chance
                 phase.0 += 0.55 / fs; phase.1 += 6.3 / fs; phase.2 += 9.7 / fs; if phase.0 > 1 { phase.0 -= 1 }; if phase.1 > 1 { phase.1 -= 1 }; if phase.2 > 1 { phase.2 -= 1 }; drift += (Double.random(in: -1...1) - drift) * (2.5 / fs)
@@ -203,7 +207,8 @@ final class Studio {
             if amount.rev > 1e-4 || set.reverb > 0 { let h = hall.tick(x, y), w = amount.rev; x = x * (1 - 0.55 * w) + h.0 * w * 1.3; y = y * (1 - 0.55 * w) + h.1 * w * 1.3 }
             let top = max(abs(x), abs(y)) * duck; if top > 0.98 { duck *= 0.98 / top } else if duck < 1 { duck = min(1, duck + (1 - duck) * back * 4 + 1e-9) }; x *= duck; y *= duck
             // The original, held back by the same time, for an honest comparison
-            let o = dryWait.get(hold + (n - 1 - i)); let a = kd.1.left(kd.0.left(o.0)), b = kd.1.right(kd.0.right(o.1)), c = kw.1.left(kw.0.left(x)), d = kw.1.right(kw.0.right(y)); if fade <= 0 { eDry += (a * a + b * b - eDry) * slow; eWet += (c * c + d * d - eWet) * slow; let ratio = eDry > 1e-8 && eWet > 1e-12 ? sqrt(eWet / eDry) : 1; dryGain = min(1, ratio); trim += (min(1, 1 / ratio) - trim) * k * 0.2 }
+            let o = dryWait.get(hold + (n - 1 - i)); if look { let a = kd.1.left(kd.0.left(o.0)), b = kd.1.right(kd.0.right(o.1)), c = kw.1.left(kw.0.left(x)), d = kw.1.right(kw.0.right(y)); if fade <= 0 && from + i >= 1024 { eDry += (a * a + b * b - eDry) * slower; eWet += (c * c + d * d - eWet) * slower } }
+            if fade <= 0 { if i & 63 == 0 { let ratio = eDry > 1e-8 && eWet > 1e-12 ? sqrt(eWet / eDry) : 1; dryGain = min(1, ratio); aim = min(1, 1 / ratio) }; trim += (aim - trim) * k * 0.2 }
             x *= trim; y *= trim          // reverb adds loudness: whatever is on top of the original is taken off again
             fade = set.bypass ? min(1, fade + k) : max(0, fade - k); if fade > 0 { x += (o.0 * dryGain - x) * fade; y += (o.1 * dryGain - y) * fade }
             l[i] = Float(x); r[i] = Float(y)

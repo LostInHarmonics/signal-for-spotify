@@ -128,7 +128,7 @@ function labMount(section) {
 
     const ro = new ResizeObserver(() => { seen = null; still = false; traces(); drawSpectrum(); live() }); requestAnimationFrame(() => { for (const c of [spec, gram, loud, dyn, scope]) ro.observe(c) }); undo.push(() => ro.disconnect())
     const cards = { stereo: area('stereo', card('Stereo', scope, meter('corr', 'Correlation', '+1: both ears get the same. 0: unrelated. Below 0: parts cancel out when played in mono.', true), meter('width', 'Width', '0% is mono, 50% is two unrelated channels, 100% is only the difference between them.'), meter('l', 'Left', 'Average level, and peak, in dBFS'), meter('r', 'Right', 'Average level, and peak, in dBFS'), balance)) }
-    let still = false
+    let still = false, turn = false
     live = () => {
       bar.update(); const d = L.data, a = d?.a, slow = performance.now() - stamp > 250; body.classList.toggle('is-old', !!d?.spec && !modern())
       if (slow) { stamp = performance.now(); if (d?.spec && d.flow) { labHist.push([stamp, d.m, d.s, d.crest]); while (labHist.length && stamp - labHist[0][0] > 601e3) labHist.shift() } if (d?.flow || !still) traces(); still = !d?.flow }
@@ -137,7 +137,7 @@ function labMount(section) {
         const t = v => Float32Array.from(v, x => x / 10); curves = a?.spec ? o.view === 'sides' && a.mid ? { main: t(a.mid), side: t(a.side) } : { main: t(a.spec) } : modern() ? curves : { main: Float32Array.from(d.spec) }
         if (curves) { if (o.hold >= 0) peaks = X.holdPeaks(peaks, curves.main, performance.now(), { hold: o.hold, fall: 20 }); else peaks = null; drawSpectrum(); drawTime(curves.main) }
       }
-      if (a?.scope && d.flow) drawScope(a.scope); if (a && slow) stereo(a); if (!slow) return
+      if (a?.scope && d.flow && (turn = !turn)) drawScope(a.scope); if (a && slow) stereo(a); if (!slow) return
       for (const [k, v] of Object.entries(vals)) setText(v, d[k] == null ? '–' : d[k].toFixed(1)); vals.tp.classList.toggle('is-hot', d.tp > -1); readout()
       setText(tone, a ? [a.centroid != null && `Centre of the spectrum ${X.hertz(a.centroid)}`, a.rolloff != null && `85% lies below ${X.hertz(a.rolloff)}`, a.flux != null && `change ${Math.round(a.flux * 100)}%`].filter(Boolean).join(' · ') : '')
       const last = a?.clipList?.at(-1), cut = d.gain?.cut; setText(clip, a ? [d.clips ? `Went over full scale ${d.clips} ${d.clips === 1 ? 'time' : 'times'} in this track. Last: ${sgn(last?.[2] ?? 0, 2)} dBTP at ${Math.floor((last?.[1] ?? 0) / 60)}:${String(Math.floor((last?.[1] ?? 0) % 60)).padStart(2, '0')}, ${['', 'left', 'right', 'both sides'][last?.[3] ?? 0]}.` : 'Never over full scale in this track.', cut > 0 && `Your settings cut ${cut.toLocaleString()} samples at full scale. Lower the preamp on the Equalizer page.`].filter(Boolean).join(' ') : ''); clip.classList.toggle('is-hot', cut > 0)

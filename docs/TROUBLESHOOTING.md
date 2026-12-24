@@ -23,6 +23,8 @@
 | Lyrics or the time lag with Effects on | Taking a song apart holds the sound back about a quarter of a second. The time and lyrics follow it |
 | Songs is empty | Press **Start** at the top of the page |
 | Full screen does nothing | Click Spotify's window first. macOS only allows it for the app in front |
+| Text is hard to read | **Customize > Colors**: try another mode, switch **Fill the background with color** off, or make the text larger |
+| The video beside the song stands still | It rests on battery and while you use another app. **System > Battery care** changes that |
 | Text is too small | **Customize > Text in Signal's pages**, or Cmd and + for all of Spotify |
 | Pitch does nothing | **Signal path > Every part of Signal Audio** says whether macOS's pitch unit works, and which step failed if not. Everything else keeps working without it |
 | Not sure what is wrong with the sound | **Signal path > Every part of Signal Audio** lists each one, the sample rates and what is being done to the sound. **Copy report** copies it without device names |

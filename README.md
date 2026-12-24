@@ -18,7 +18,7 @@ Everything sits behind one button above your library, in one sidebar.
 | **Music** | Ask your library in plain words, find songs that sound alike, rank dynamic range and loudness, see 6,000 genres on a map with your own coverage, and explore how your artists connect |
 | **Sound** | Live spectrum, stereo and loudness (LUFS), an equalizer with corrections for your headphones, slowed + reverb, vocals and drums apart, a compressor and limiter, and every step from the file to your ears |
 | **Mix** | Two decks with loops, cues, effects and beat-matched mixes, loops on two more, a set planner, MIDI controllers, and a workspace of panels you arrange |
-| **In Spotify itself** | Lyrics that follow the words, a waveform for a progress bar, slower songs from 0.5× to 1×, eleven color schemes in light, dark and true black, and Cmd + J to find anything |
+| **In Spotify itself** | Lyrics that follow the words, a waveform for a progress bar, slower songs from 0.5× to 1×, eleven color schemes that can fill the whole window, in light, dark and true black, and Cmd + J to find anything |
 
 It is built to run all day: while the music is paused, nothing of it runs. Graphs slow down on battery, in Low Power Mode, and while you use another app.
 
@@ -26,7 +26,7 @@ It is built to run all day: while the music is paused, nothing of it runs. Graph
 
 [![Artists as a network, grouped by what belongs together. Click to watch the video](docs/images/connections-dark.jpg)](docs/images/demo.mp4)
 
-**[Watch the 28-second video](docs/images/demo.mp4)** (no sound)
+**[Watch the 30-second video](docs/images/demo.mp4)** (no sound)
 
 | Overview | Genre map |
 |---|---|
@@ -56,7 +56,7 @@ It is built to run all day: while the music is paused, nothing of it runs. Graph
 |---|---|
 | ![Listening time as a mountain landscape, dark](docs/images/terrain-dark.jpg) | ![A river of genres over four years, dark](docs/images/river-dark.jpg) |
 
-These are the real pages, shown outside Spotify with made-up data: every artist, song, genre, cover and lyric is invented, and the sound is a test signal. More in the [feature overview](docs/FEATURES.md).
+These are the real pages, shown outside Spotify with made-up data: every artist, song, genre, cover and lyric is invented, and the sound is a test signal. How to use all of it is in the [tutorial](docs/TUTORIAL.md).
 
 ## Install
 
@@ -88,7 +88,8 @@ There are no accounts, analytics or servers. Signal talks to Spotify as its own 
 
 ## Documentation
 
-- **Using it:** [install](docs/INSTALL.md) · [features](docs/FEATURES.md) · [settings](docs/CONFIGURATION.md) · [plugins](docs/PLUGINS.md) · [troubleshooting](docs/TROUBLESHOOTING.md) · [compatibility](docs/COMPATIBILITY.md)
+- **Start here:** [install, step by step](docs/INSTALL.md) · [tutorial for everything](docs/TUTORIAL.md)
+- **Look things up:** [features](docs/FEATURES.md) · [settings](docs/CONFIGURATION.md) · [plugins](docs/PLUGINS.md) · [troubleshooting](docs/TROUBLESHOOTING.md) · [compatibility](docs/COMPATIBILITY.md)
 - **How the numbers are made:** [statistics](docs/STATISTICS.md) · [sound](docs/DSP.md)
 - **Working on it:** [architecture](docs/ARCHITECTURE.md) · [developing](docs/DEVELOPING.md) · [changes](CHANGELOG.md)
 

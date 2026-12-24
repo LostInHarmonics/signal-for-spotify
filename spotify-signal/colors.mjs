@@ -1,14 +1,15 @@
-// node colors.mjs : prints the weakest contrast in every scheme and writes Signal/color.ini (used for the moment before signal-colors.js starts, and by `spicetify config color_scheme`).
+// node colors.mjs [--all] : prints the weakest contrast in every scheme, calm and filled, and writes Signal/color.ini (used for the moment before signal-colors.js starts, and by `spicetify config color_scheme`).
+// Schemes from schemes.local.js are checked too, but never written to a file. Text is also measured where the light behind a see-through panel is strongest.
 import fs from 'fs'; import vm from 'vm'
-const here = new URL('.', import.meta.url), box = {}; vm.runInNewContext(fs.readFileSync(new URL('signal-colors.js', here), 'utf8').replaceAll('globalThis', 'box'), { box })
-const { SCHEMES, build, contrast, rgb } = box.__signalColors, sections = []; let bad = 0
-const hue = h => { const [r, g, b] = rgb(h).map(v => v / 255), M = Math.max(r, g, b), d = M - Math.min(r, g, b) || 1; return Math.round(((M === r ? (g - b) / d : M === g ? 2 + (b - r) / d : 4 + (r - g) / d) * 60 + 360) % 360) }
-for (const id of Object.keys(SCHEMES)) for (const mode of ['light', 'dark', 'black']) {
-  const { tokens: t, stripes } = build(id, mode), c = (a, b) => contrast(t[a], t[b]), gap = Math.abs(hue(t.button) - hue(t.warn)), apart = Math.min(gap, 360 - gap)
-  const v = { text: Math.min(c('text', 'main'), c('text', 'highlight-elevated')), sub: Math.min(c('subtext', 'main'), c('subtext', 'highlight-elevated')), accent: Math.min(c('button', 'main'), c('button', 'highlight')), warn: c('warn', 'main'), 'on accent': Math.min(c('main', 'button'), c('main', 'button-active')), rest: c('misc', 'main'), stripes: stripes ? Math.min(...stripes.map(m => contrast(m, t.main))) : 9 }
-  const fail = v.text < 7 || v.sub < 4.49 || v.accent < 4.49 || v.warn < 4.49 || v['on accent'] < 4.49 || v.rest < 1.7 || v.stripes < 2.99 || apart < 14; bad += fail
-  console.log((fail ? 'LOW ' : 'ok  ') + `${id} ${mode}`.padEnd(18), Object.entries(v).map(([k, x]) => `${k} ${x.toFixed(1)}`).join('  '), ` accent/warn ${apart}°`)
-  const title = id === 'signal' ? 'Signal' : id[0].toUpperCase() + id.slice(1)
-  if (mode !== 'black') sections.push(`[${title}${mode === 'light' ? 'Light' : ''}]\n` + Object.entries(t).map(([k, x]) => `${k.padEnd(18)} = ${x.slice(1).toUpperCase()}`).join('\n'))
+const here = new URL('.', import.meta.url), local = new URL('schemes.local.js', here), all = process.argv.includes('--all')
+const load = own => { const box = {}; vm.runInNewContext(fs.readFileSync(new URL('signal-colors.js', here), 'utf8').replaceAll('globalThis', 'box').replace('null /*LOCAL SCHEMES*/', () => own), { box }); return box.__signalColors }
+const { SCHEMES, build, contrast, mix, see, apart, THROUGH } = load(fs.existsSync(local) ? fs.readFileSync(local, 'utf8').replace(/;?\s*$/, '') : 'null'); let bad = 0, n = 0; const low = { text: 99, sub: 99, accent: 99 }
+for (const id of Object.keys(SCHEMES)) for (const mode of ['light', 'dark', 'black']) for (const fill of [false, true]) {
+  const { tokens: t, stripes, lights } = build(id, mode, fill), glow = fill ? lights.map(c => mix(t.main, c, THROUGH[mode])) : [], least = (a, l) => Math.min(...l.map(b => contrast(t[a], b))), flat = [t.main, t.card, t.highlight, t['highlight-elevated']]
+  const v = { text: least('text', [...flat, ...glow]), sub: least('subtext', [...flat, ...glow]), accent: least('button', [t.main, t.card, t.highlight, ...glow]), warn: least('warn', [t.main, t.card]), 'on accent': Math.min(contrast(t.main, t.button), contrast(t.main, t['button-active'])), card: contrast(t.card, t.main), rest: contrast(t.misc, t.main), stripes: stripes ? Math.min(...stripes.map(m => contrast(m, t.main))) : 9 }
+  const gap = Math.round(apart(see(t.button).h, see(t.warn).h) * 180 / Math.PI), fail = v.text < (fill ? 8 : 9) || v.sub < 5.95 || v.accent < 4.49 || v.warn < 4.49 || v['on accent'] < 4.49 || v.rest < 1.7 || v.stripes < 2.95 || gap < 14 || fill && v.card < 1.12; bad += fail; n++; for (const k in low) low[k] = Math.min(low[k], v[k])
+  if (fail || all) console.log((fail ? 'LOW ' : 'ok  ') + `${id} ${mode}${fill ? ' filled' : ''}`.padEnd(30), Object.entries(v).map(([k, x]) => `${k} ${x.toFixed(2)}`).join('  '), ` accent/warn ${gap}°`)
 }
-fs.writeFileSync(new URL('Signal/color.ini', here), sections.join('\n\n') + '\n'); console.log(bad ? `${bad} need work` : 'all readable'); process.exitCode = bad ? 1 : 0
+const open = load('null'), title = id => id === 'signal' ? 'Signal' : id[0].toUpperCase() + id.slice(1)
+fs.writeFileSync(new URL('Signal/color.ini', here), Object.keys(open.SCHEMES).flatMap(id => ['light', 'dark'].map(mode => `[${title(id)}${mode === 'light' ? 'Light' : ''}]\n` + Object.entries(open.build(id, mode, true).tokens).map(([k, x]) => `${k.padEnd(18)} = ${x.slice(1).toUpperCase()}`).join('\n'))).join('\n\n') + '\n')
+console.log(`${Object.keys(SCHEMES).length} schemes, ${n} versions. Weakest: text ${low.text.toFixed(1)}, small text ${low.sub.toFixed(1)}, accent ${low.accent.toFixed(1)}. ${bad ? `${bad} need work` : 'All readable'}`); process.exitCode = bad ? 1 : 0

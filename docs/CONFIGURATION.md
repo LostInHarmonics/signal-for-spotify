@@ -4,7 +4,7 @@ Almost everything is set inside Spotify, on Signal's own pages.
 
 | Where | What | Default |
 |---|---|---|
-| **Customize**, at the bottom of the sidebar | Color scheme; light, dark or black; glass or solid panels; text size in Signal's pages; spacing; one button or several for Signal; library rows; hidden parts of Spotify; keys; plugins | Sunset, light |
+| **Customize**, at the bottom of the sidebar | Color scheme; light, dark or black; glass or solid panels; whether color fills the background; text size in Signal's pages; spacing; one button or several for Signal; library rows; hidden parts of Spotify; keys; plugins | Sunset, light |
 | **Lyrics page** | Follow words or lines, text size, timing for each song | Words |
 | **Equalizer** | Bands, 31 bands, presets, automatic preamp, headphone and room corrections, crossfeed, a profile for each device | Off |
 | **Effects** | Speed, pitch, reverb, stems, tape, stereo, what is remembered per song and artist | Off |
@@ -29,6 +29,33 @@ Almost everything is set inside Spotify, on Signal's own pages.
 | `~/Library/Application Support/Signal Audio/key` | The private key between Spotify and Signal Audio, made at installation | Never |
 
 Settings live in Spotify's `localStorage` under `signal:`, `lab:`, `sig2:`, `lyrics:`, `dj:` and `everynoise:`. History, eras and notes are in the IndexedDB database `signal-intelligence`.
+
+## Color schemes of your own
+
+Make a file called `schemes.local.js` in the folder `spotify-signal`. Git ignores it, so it stays yours. Three colors are enough; Signal works out the rest and makes sure text stays readable:
+
+```js
+({
+  replaces: [],                      // names of built-in schemes to leave out, for example ['pink']
+  schemes: {
+    harbor: {
+      name: 'Harbor at night',       // what Customize shows
+      group: 'Mine',                 // schemes with the same group are listed together
+      coat: '#3f6f9c',               // the main color: backgrounds
+      eyes: '#e08a2f',               // the accent: buttons and highlights
+      stripes: ['#14304d', '#3f6f9c', '#f2b35e'],   // the waveform, and the light behind the panels
+    },
+  },
+})
+```
+
+Check it, then install:
+
+```bash
+node spotify-signal/colors.mjs && ./install.sh
+```
+
+The check prints `All readable`, or the weakest contrast of each version that needs other colors.
 
 ## Signal Audio
 

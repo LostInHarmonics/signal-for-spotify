@@ -118,7 +118,7 @@ final class Processor {
     // what `set` leaves for the audio thread
     private let coeffs = UnsafeMutablePointer<Biquad>.allocate(capacity: 12); private var waiting = false, nextActive = 0, nextGain = 1.0, nextFeed = 0.0, nextPitch = false, nextBypass = false
     private var cur: Chain, old: Chain, fade = 1.0, bypassed = false; private let fadeStep: Double
-    private var intro = 1.0; private let introStep: Double
+    private var turn = 0, intro = 1.0; private let introStep: Double
     /// The last stage (master.swift) follows and looks after full scale itself, so nothing is cut here.
     var open = false
     private var pitchUnit: AudioUnit?, pitching = false, stamp = 0.0
@@ -209,14 +209,15 @@ final class Processor {
                 if e == noErr, let a = abl[0].mData, let b = abl[1].mData { memcpy(l, a, n * 4); memcpy(r, b, n * 4) } else { shared[2] += 1; shared[3] = Double(e) }     // this stretch is heard at its original pitch
             } else { memset(l, 0, n * 4); memset(r, 0, n * 4) }
         }
+        let from = turn; turn = (turn + n) % 8192; let look = from < 3072 && !bypassed        // loudness before and after is a slow average: part of the time gives the same one, once the filters have settled
         var cut = 0
         for i in 0..<n {
             let x = Double(l[i]), y = Double(r[i])
             var (a, b) = cur.tick(x, y)
             if fade < 1 { let (c, d) = old.tick(x, y); a = c + (a - c) * fade; b = d + (b - d) * fade; fade += fadeStep }
-            else if !bypassed {
+            else if look {
                 let u = kd.1.left(kd.0.left(x)), v = kd.1.right(kd.0.right(y)), p = kp.1.left(kp.0.left(a)), q = kp.1.right(kp.0.right(b))
-                eDry += (u * u + v * v - eDry) * slow; eWet += (p * p + q * q - eWet) * slow
+                if from + i >= 1024 { eDry += (u * u + v * v - eDry) * slow * 3; eWet += (p * p + q * q - eWet) * slow * 3 }
             }
             if intro < 1 { a *= intro; b *= intro; intro += introStep }
             if open { l[i] = Float(a); r[i] = Float(b); continue }

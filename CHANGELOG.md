@@ -1,5 +1,16 @@
 # Changes
 
+## 2.3.0-beta.1
+
+- **Colors that fill the window.** Schemes are stronger in light, dark and black, and cards stand clearly apart from the page. **Customize > Fill the background with color** switches it off
+- **Easier to read.** Small text is larger and has at least 6 to 1 contrast on every surface, main text at least 9 to 1. This is checked by calculation for every scheme
+- **Color schemes of your own** in a file that Git ignores
+- **A [tutorial](docs/TUTORIAL.md) for everything**
+- **Lighter again.** The graphics chip now moves the decks' waveforms by itself, the sound stages need a third less work for the same sound, and Spotify's looping cover videos rest while you use another app or run on battery. They took more power than the rest of the window
+- Library check and Songs work without a listening history
+- The small panel behind the quality chip has a name of its own, and leads to the Signal path page
+- Loops on slowed songs show the right place
+
 ## 2.2.0-beta.1
 
 **One Signal instead of five tabs**

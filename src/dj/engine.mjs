@@ -133,7 +133,7 @@ export function createEngine({ P, lab, sig, position, tell, say, store }) {
     pumpWaits(); D[V].level = m.live ?? 0; D[1 - V].level = H === null ? 0 : m.loop ?? 0; if (H === V) D[V].level = m.loop ?? 0; missing = !!m.failed
     if (m.refused) { if (mix) cancel('Not enough of this song has been heard yet'); else { D[V].loop = null; H = null; push(); say('Not enough of this song has been heard yet'); tell() } return }
     if ('sure' in m && mix) { const t = performance.now(), l = trail.filter(x => t - x[0] < 3000); if (l.length > 20) { mix.sure = m.sure; if (m.ahead !== null) bias = M.trueUp(bias, m.ahead, l.reduce((s, x) => s + x[1], 0) / l.length, m.sure) } return }
-    pulse(); follow34(m); if (mix) step(); else if (rehearsal) rehearse(); else if (opt.auto) automatic(); clock(); live(); need()
+    pulse(); follow34(m); if (mix) step(); else if (rehearsal) rehearse(); else if (opt.auto) automatic(); clock(); live(); api.meters?.(); need()
   }
   function step() {
     const now = performance.now(), age = (now - mix.at) / 1000
