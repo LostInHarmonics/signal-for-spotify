@@ -28,6 +28,7 @@
 | Text is too small | **Customize > Text in Signal's pages**, or Cmd and + for all of Spotify |
 | Pitch does nothing | **Signal path > Every part of Signal Audio** says whether macOS's pitch unit works, and which step failed if not. Everything else keeps working without it |
 | Not sure what is wrong with the sound | **Signal path > Every part of Signal Audio** lists each one, the sample rates and what is being done to the sound. **Copy report** copies it without device names |
+| "Spicetify could not download its current list" | GitHub limits requests per hour. Wait an hour, then run `spicetify restore backup apply` |
 | "The installation did not finish" | Everything was put back. Fix the reason shown above that line and run it again |
 | "An earlier installation was cut off" | Run `./install.sh --undo`, then install again |
 | "A free place" is missing | Something else uses that name. Rename or remove it, then run the installer again |

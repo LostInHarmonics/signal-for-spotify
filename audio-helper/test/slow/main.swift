@@ -36,7 +36,7 @@ func stretch(_ rate: Double, _ keep: Bool) -> (hz: Double, db: Double, zero: Int
 }
 for r in [0.5, 0.8, 0.95] { let k = stretch(r, true), v = stretch(r, false); check("pitch kept at \(r)×", abs(k.hz - 440) < 2 && k.zero == 0, String(format: "%.1f Hz", k.hz)); check("  falls like a record when not kept", abs(v.hz - 440 * r) < 2, String(format: "%.1f Hz", v.hz)); check("  never louder", k.db < -15.05 && k.db > -17.5 && v.db < -15.05, String(format: "%.1f and %.1f dB, was -15.1", k.db, v.db)) }
 do { let s = Slow(48000); s.set(0.8, keep: true); let a = UnsafeMutablePointer<Float>.allocate(capacity: 8192), b = UnsafeMutablePointer<Float>.allocate(capacity: 8192)
-    func turn(_ n: Int) { for _ in 0..<n { for i in 0..<1024 { a[i] = 0.3; b[i] = 0.3 }; s.feed(a, b, 1024); s.pull(a, b, 1024) } }
-    turn(200); let before = s.behind; s.hold = true; turn(100); check("pause: silent, and the place is kept", a[1000] == 0 && abs(s.behind - before) < 0.06, String(format: "%.2f then %.2f s", before, s.behind))
-    s.hold = false; turn(50); check("  goes on after it", a[1000] > 0.1); s.flush(); turn(1); check("jump: nothing old is played", s.behind < 0.03 && a[1000] == 0); s.set(1, keep: true); check("normal speed switches it off", !s.active) }
+    var beat = 0, loud: Float = 0; func turn(_ n: Int) { loud = 0; for _ in 0..<n { for i in 0..<1024 { a[i] = Float(0.3 * sin(2 * .pi * 440 * Double(beat) / 48000)); b[i] = a[i]; beat += 1 }; s.feed(a, b, 1024); s.pull(a, b, 1024) }; for i in 0..<1024 { loud = max(loud, abs(a[i])) } }
+    turn(200); let before = s.behind; s.hold = true; turn(100); check("pause: silent, and the place is kept", loud == 0 && abs(s.behind - before) < 0.06, String(format: "%.2f then %.2f s", before, s.behind))
+    s.hold = false; turn(50); check("  goes on after it", loud > 0.1, "\(loud)"); s.flush(); turn(1); check("jump: nothing old is played", s.behind < 0.03 && loud == 0); s.set(1, keep: true); check("normal speed switches it off", !s.active) }
 print(bad == 0 ? "ALL PASS" : "\(bad) FAILED"); exit(bad == 0 ? 0 : 1)

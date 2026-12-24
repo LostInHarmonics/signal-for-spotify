@@ -16,4 +16,6 @@ f = sys.argv[1]; page = open(f).read(); mark = 'null /*LOCAL SCHEMES*/'; assert 
 own = re.sub(r';?\s*$', '', open('schemes.local.js').read()); open(f, 'w').write(page.replace(mark, own))
 P
 # The first time, or after a Spotify update, Spicetify needs its own backup before it can apply anything
-out=$(spicetify apply --no-restart 2>&1) && print -r -- "$out" | tail -2 || case "$out" in *"backed up"*|*"backup"*) spicetify backup apply --no-restart ;; *) print -r -- "$out"; exit 1 ;; esac
+out=$(spicetify apply --no-restart 2>&1) && print -r -- "$out" | tail -2 || case "$out" in *"backed up"*|*"backup"*) out=$(spicetify backup apply --no-restart 2>&1) && print -r -- "$out" | tail -2 || { print -r -- "$out"; exit 1; } ;; *) print -r -- "$out"; exit 1 ;; esac
+# Spicetify downloads the current names of Spotify's page parts while it prepares its backup. Without them it uses an older list, and parts of Signal would look wrong
+case "$out" in *"Failed to fetch remote CSS map"*) echo; echo "  note     Spicetify could not download its current list of Spotify's page parts, usually because GitHub limits requests for an hour."; echo "           Some of Signal's layout may be missing. In an hour, run: spicetify restore backup apply" ;; esac

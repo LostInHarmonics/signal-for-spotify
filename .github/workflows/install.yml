@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix: { os: [macos-15, macos-26] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,12 +36,14 @@ jobs:
         run: node tools/compat.mjs || true
       - run: ./install.sh --check
       - run: ./install.sh --no-audio
+      # These Macs share an address with many others, so GitHub sometimes refuses Spicetify its list of page parts. Wait and prepare again
       - name: Everything Signal needs, after installing
-        run: node tools/compat.mjs
+        run: |
+          for i in 1 2 3 4; do node tools/compat.mjs && exit 0; echo "trying again in 4 minutes"; sleep 240; spicetify restore backup apply --no-restart || true; done; exit 1
       - name: Install again over it
         run: ./install.sh --no-audio --scheme Signal
       - name: Signal Audio builds here
-        run: B=$(mktemp -d); cd audio-helper; swiftc -O -o "$B/SignalAudio" dsp.swift analysis.swift engine.swift server.swift main.swift
+        run: B=$(mktemp -d); cd audio-helper; swiftc -O -wmo -o "$B/SignalAudio" *.swift
       - name: Uninstall
         run: |
           ./uninstall.sh
