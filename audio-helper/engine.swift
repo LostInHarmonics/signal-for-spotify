@@ -298,6 +298,14 @@ final class Engine: AudioSource {
     }
     /// Status and device, sent only when they change (or when someone new asks).
     private func tell(force: Bool = false) { let now = "\(status)|\(processing)|\(info["uid"] ?? "")|\(info["fs"] ?? "")|\(boost)"; guard force || now != told else { return }; told = now; if watched && running && !force { return }; var d: [String: Any] = ["status": status, "on": processing || (settings.enabled && !running), "v": HELPER, "dev": info, "flow": false]; if let m = meter { d["fs"] = m.fs }; if processing || settings.enabled { d["gain"] = boost }; if wanted { d["health"] = health() }; onReport?(d) }
+    /// The delay of each step in milliseconds. One value a line, because older compilers give up on all of it at once.
+    private func delays(_ hz: Double) -> [String: Double] {
+        let frames: Int = formats["frames"] as? Int ?? 0, device: Double = formats["device"] as? Double ?? 0, held: Int = Int(last?.delay ?? 0)
+        let lag: Double = processing ? (studio?.lag ?? 0) : 0, behind: Double = stretch?.behind ?? 0, unit: Double = 1000 / hz
+        var o: [String: Double] = [:]
+        o["buffer"] = Double(frames) * unit; o["device"] = device * unit; o["studio"] = lag * 1000; o["master"] = Double(held) * unit; o["slow"] = behind * 1000
+        return o
+    }
     private func pump() {
         let (got, heard) = drainMeter()
         if heard, marks[0] > 0, marks[2] > 0 { say(String(format: "[signal-audio] first buffer after %.0f ms, first sound after %.0f ms", (marks[1] - marks[0]) * 1000, (marks[2] - marks[0]) * 1000)); marks[0] = 0 }
@@ -310,7 +318,7 @@ final class Engine: AudioSource {
         let h = health(), key = "\(steps.sorted { $0.key < $1.key })\(formats.count)\(proven)\(running)\(settings.enabled)\((h["pitch"] as? [String: Any] ?? [:]).sorted { $0.key < $1.key })"; if key != shown { shown = key; d["health"] = h }     // only when something changed
         if let t = together, t.known { d["mono"] = ["loss": t.loss.map { ($0 * 10).rounded() / 10 }, "alike": (t.alike * 100).rounded() / 100] as [String: Any] }
         d["exact"] = probe.exact.verdict ?? NSNull(); if keeper.on { d["match"] = keeper.state }; if let l = last { d["master"] = l.report }
-        if running { let hz = m.fs; d["late"] = ["buffer": Double(formats["frames"] as? Int ?? 0) / hz * 1000, "device": (formats["device"] as? Double ?? 0) / hz * 1000, "studio": processing ? (studio?.lag ?? 0) * 1000 : 0, "master": Double(last?.delay ?? 0) / hz * 1000, "slow": (stretch?.behind ?? 0) * 1000] }
+        if running { d["late"] = delays(m.fs) }
         if processing, let p = processor { let g = p.shared[1]; d["sent"] = Int(sent.pointee); d["gain"] = boost.merging(["match": g.isNaN ? NSNull() : (g * 10).rounded() / 10 as Any, "cut": Int(p.shared[0])]) { $1 } }
         onReport?(d)
     }

@@ -4,6 +4,7 @@
 
 - **Sound and mixing come first**: in the sidebar, in the guides, and the first time you open Signal. The tutorial has a first evening for audiophiles
 - **System adds up.** The headline was an average of 30 seconds while the rows showed the last two. Now every row and the total cover the same time, and there is a *Together* row
+- **Signal Audio builds on macOS 15 again.** One line was too much for the older Swift compiler there, so installing the sound app stopped with an error
 - Spotify's graphics process has its own row. It was counted under "other parts"
 - The memory of the page's scripts is no longer shown as if it were all of the page's memory
 
