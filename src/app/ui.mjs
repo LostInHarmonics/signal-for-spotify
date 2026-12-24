@@ -57,8 +57,8 @@ export function slider(label, { min, max, step = 1, value, show = String }, onin
 let tipBox = null
 export function hideTip() { tipBox?.remove(); tipBox = null }
 export function showTip(content, x, y) {
-  tipBox ??= h('div.dna-tip', { role: 'tooltip' }); put(tipBox, ...[content].flat())
-  if (!tipBox.isConnected) document.body.append(tipBox)
+  tipBox ??= h('div.dna-tip', { role: 'tooltip', popover: 'manual' }); put(tipBox, ...[content].flat())
+  if (!tipBox.isConnected) { document.body.append(tipBox); tipBox.showPopover() }      // in the top layer, so it is also seen over a tile that fills the window
   const r = tipBox.getBoundingClientRect(); tipBox.style.left = Math.max(6, Math.min(innerWidth - r.width - 6, x + 14)) + 'px'; tipBox.style.top = (y + r.height + 20 > innerHeight ? Math.max(6, y - r.height - 12) : y + 16) + 'px'
 }
 /** Shows content() next to the pointer, or next to the element when it has keyboard focus. */
@@ -81,7 +81,7 @@ export function load(box, work, draw, { rows = 5 } = {}) {
   return work().then(v => { if (box.run !== run) return; const out = draw(v); if (out) put(box, ...[out].flat(9).filter(Boolean)) }).catch(e => { if (box.run === run && e?.code !== 'cancelled') { put(box, failed(e, () => load(box, work, draw, { rows }))); if (!e?.code) window.__sig?.note('page', e) } }).finally(() => { clearTimeout(wait); if (box.run === run) box.removeAttribute('aria-busy') })
 }
 let toastTimer
-export function toast(text) { document.getElementById('sig-toast')?.remove(); clearTimeout(toastTimer); document.body.append(h('div', { id: 'sig-toast', role: 'status' }, text)); toastTimer = setTimeout(() => document.getElementById('sig-toast')?.remove(), 2600) }
+export function toast(text) { document.getElementById('sig-toast')?.remove(); clearTimeout(toastTimer); const t = h('div', { id: 'sig-toast', role: 'status', popover: 'manual' }, text); document.body.append(t); t.showPopover(); toastTimer = setTimeout(() => document.getElementById('sig-toast')?.remove(), 2600) }
 
 // ---------- lists and tables
 export const art = (src, name, round) => h('span.dna-art' + (round ? '.is-round' : ''), {}, src ? h('img', { src, alt: '', loading: 'lazy', decoding: 'async', onerror: e => e.target.remove() }) : null)

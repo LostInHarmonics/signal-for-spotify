@@ -12,7 +12,7 @@ These pages need Signal Audio, a small menu bar app that is installed with the r
 
 ![The steps from the stream to the headphones, light](images/signal-path-light.jpg)
 
-**Signal path.** Every step from the file to your ears with its delay, whether Spotify's output is bit-exact, matching your Mac's output to the music's sample rate, a silent measurement of distortion, and whether every part works.
+**Signal path.** Every step from the file to your ears with its delay, whether Spotify's output is bit-exact, matching your Mac's output to the music's sample rate, a choice between the shortest and the steadiest delay, a silent measurement of distortion, and whether every part works.
 
 **Equalizer.** Up to 12 bands you drag, or 31 fixed ones. Corrections for your headphones from [AutoEq](https://github.com/jaakkopasanen/AutoEq)'s measurements, room correction from a WAV file, crossfeed, speakers in a room, presets, and settings for each output device.
 
@@ -28,7 +28,7 @@ These pages need Signal Audio, a small menu bar app that is installed with the r
 
 ![A workspace with the player, lyrics and a spectrum, dark](images/workspace-dark.jpg)
 
-**Workspace.** A board of panels you choose, move and resize. **Pop out** puts one in its own window that stays on top. The three buttons at the top right switch between boards for listening, sound and mixing. [Plugins](PLUGINS.md) can add panels.
+**Workspace.** A board of panels you choose, move and resize. **Pop out** puts one in its own window that stays on top, **Own window** does that with the whole board, and **Share…** hands the layout to someone else. The three buttons at the top right switch between boards for listening, sound and mixing. [Plugins](PLUGINS.md) can add panels.
 
 ## Music
 
@@ -54,7 +54,9 @@ These pages need Signal Audio, a small menu bar app that is installed with the r
 
 **Listening data.** Import, progress, what is known and what is missing, backup and restore.
 
-**System.** What Signal costs in power, processor and memory. Battery care, which also rests Spotify's looping cover videos while you use another app, background jobs, a player in the menu bar, and what you play on Discord (with your own application ID).
+**System.** What Signal costs in power, processor and memory. Battery care, which also rests Spotify's looping cover videos while you use another app, background jobs, a player in the menu bar, and what you play on Discord (with your own application ID). **Fits this Spotify** checks what Signal needs in the running app. **Settings copies** goes back to earlier settings, and after three starts that got nowhere Signal opens in safe mode.
+
+**Tour.** Two minutes through the real pages, at the foot of the sidebar.
 
 **Customize.** Eleven color schemes, each light, dark or true black, that fill the whole window or stay calm; [schemes of your own](CONFIGURATION.md#color-schemes-of-your-own); glass or solid panels, larger text, the library column, hidden parts of Spotify, your own keys, and plugins.
 
@@ -66,7 +68,9 @@ These pages need Signal Audio, a small menu bar app that is installed with the r
 
 **Waveform.** The progress bar is the song's loudness over time. The chip next to the volume shows the real quality, and a dot shows whether something is changing the sound.
 
-**Artwork.** The cover, a record or the lyrics on the whole screen or in their own window: Cmd + J, *Artwork*.
+**Settings and profile.** Spotify's own pages, in the same look as Signal's.
+
+**Artwork.** The cover, a record, the lyrics, or a ring or waves that move with the sound, on the whole screen or in their own window: Cmd + J, *Artwork*.
 
 ## Keys
 
@@ -77,7 +81,10 @@ These pages need Signal Audio, a small menu bar app that is installed with the r
 | [ ] \ | Loop start, end, clear |
 | , . | Back or forward 5 seconds |
 | Z | Hide the sidebars |
-| Esc | Close the lyrics page |
+| ? | List of all shortcuts |
+| ↑ ↓ in the sidebar | Previous or next page |
+| Option + ↑ ↓ | Page above or below, from anywhere |
+| Esc | Close the lyrics page, a full-screen panel, the tour or a menu |
 
 On **Decks**, unless you choose your own under **Controllers > Assign keys and controls**:
 

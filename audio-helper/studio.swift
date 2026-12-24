@@ -151,7 +151,7 @@ final class Studio {
     private(set) var stems: Stems?; private var roomFix: Convolver?, reverseFx: Convolver?, nextReverse: Convolver?, reverseLen = 0.0
     private let hall: Hall, tapeLine: Line, wait: Line, eq = UnsafeMutablePointer<Biquad>.allocate(capacity: 40)
     private var amount = (rev: 0.0, back: 0.0, tape: 0.0, wow: 0.0, flut: 0.0, width: 1.0), phase = (0.0, 0.0, 0.0), drift = 0.0, warm = (0.0, 0.0), duck = 1.0, head = 1.0, headWant = 1.0, live = [Bool](repeating: false, count: 40), msOn = false
-    private var kd = (Biquad(), Biquad()), kw = (Biquad(), Biquad()), eDry = 0.0, eWet = 0.0, fade = 0.0, dryGain = 1.0, trim = 1.0; private let dryWait: Line, beside = Line(Convolver.block + 8); private var blend = 1.0, turn = 0, aim = 1.0
+    private var kd = (Biquad(), Biquad()), kw = (Biquad(), Biquad()), eDry = 0.0, eWet = 0.0, fade = 0.0, dryGain = 1.0, trim = 1.0; private let dryWait: Line, beside = Line(Convolver.block + 8); private var blend = 1.0, turn = 0, aim = 1.0, chance = SplitMix(11)      // the system's own random numbers are too slow for the audio thread
     static let centers = (0..<31).map { 1000 * pow(10, (Double($0) - 17) / 10) }       // a third of an octave apart, 20 Hz to 20 kHz
     init(_ fs: Double) { self.fs = fs; hall = Hall(fs); tapeLine = Line(Int(0.05 * fs)); wait = Line(Int(1.7 * fs)); dryWait = Line(Int(2.4 * fs)); eq.initialize(repeating: Biquad(), count: 40); kd = Biquad.kWeighting(fs); kw = kd }
     deinit { eq.deallocate() }
@@ -195,7 +195,7 @@ final class Studio {
             if gliding { amount.rev += (set.reverb - amount.rev) * k; amount.back += (set.reverse - amount.back) * k; amount.tape += (set.tape - amount.tape) * k; amount.wow += (set.wow - amount.wow) * k; amount.flut += (set.flutter - amount.flut) * k; amount.width += (set.width - amount.width) * k; head += (headWant - head) * k }
             var x = Double(l[i]), y = Double(r[i])
             if wrap {        // an uneven motor: a slow drift, a fast tremble, and a little chance
-                phase.0 += 0.55 / fs; phase.1 += 6.3 / fs; phase.2 += 9.7 / fs; if phase.0 > 1 { phase.0 -= 1 }; if phase.1 > 1 { phase.1 -= 1 }; if phase.2 > 1 { phase.2 -= 1 }; drift += (Double.random(in: -1...1) - drift) * (2.5 / fs)
+                phase.0 += 0.55 / fs; phase.1 += 6.3 / fs; phase.2 += 9.7 / fs; if phase.0 > 1 { phase.0 -= 1 }; if phase.1 > 1 { phase.1 -= 1 }; if phase.2 > 1 { phase.2 -= 1 }; drift += (chance.next() - drift) * (2.5 / fs)
                 tapeLine.put(x, y); let ms = 12 + 5.5 * amount.wow * (sin(2 * .pi * phase.0) + drift * 9) + 0.42 * amount.flut * (sin(2 * .pi * phase.1) + 0.6 * sin(2 * .pi * phase.2)); let t = tapeLine.get(max(1, min(0.045 * fs, ms / 1000 * fs))); x = t.0; y = t.1
             }
             x *= head; y *= head

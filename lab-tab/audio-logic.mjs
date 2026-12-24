@@ -244,6 +244,8 @@ export function chain({ source, playing, exact, speed = 1, desk = false, studio 
     { id: 'out', name: dev?.name ?? 'Output', does: [dev?.fs && `${dev.fs / 1000} kHz`, dev?.transport === 'bluetooth' && 'Bluetooth compresses it again', match === 'matched' && 'matched to the music', !on && 'untouched by Signal'].filter(Boolean).join(', ') || 'Not known', on: true, warn: dev?.transport === 'bluetooth', ms: (late.buffer ?? 0) + (late.device ?? 0) || null },
   ]
 }
+/** How hard the sound app works, in words. '' when it hasn't said. */
+export function workload(l) { if (!l || !(l.buffer > 0) || !(l.load >= 0)) return ''; const p = v => v < 1 ? 'under 1%' : `${Math.round(v)}%`; return `Handles ${l.buffer.toFixed(l.buffer < 10 ? 1 : 0)} ms of sound at a time and needs ${p(l.load)} of that time to do it, ${p(l.peak)} at worst. ${l.missed ? `Too late ${l.missed === 1 ? 'once' : l.missed + ' times'} since the sound started.` : 'Never too late since the sound started.'}` }
 /** Why Spotify's output is not bit-exact, from what can be seen. */
 export function whyChanged({ volume, normalize, crossfade, automix, eq, fs, rate }) { const hz = rate || 44100; return [volume != null && volume < 0.999 && 'Spotify’s volume is below 100%', normalize && 'volume normalization is on', eq && 'Spotify’s own equalizer is on', (crossfade || automix) && 'crossfade or Automix blends songs together', fs && Math.abs(fs / hz - 1) > 1e-6 && `the output runs at ${fs / 1000} kHz, but this music is ${hz / 1000} kHz`].filter(Boolean) }
 

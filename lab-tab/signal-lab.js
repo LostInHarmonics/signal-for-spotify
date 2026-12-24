@@ -19,7 +19,7 @@
   function connect() {
     clearTimeout(retry); if (!wanted() || ws) return
     const s = ws = new WebSocket('ws://127.0.0.1:47613'); lab.link = 'connecting'
-    s.onopen = () => { s.send(JSON.stringify({ key: KEY, listen: listening(), watch: watching(), playing: playing(), settings: payload(), analysis: analysis(), slow: { rate: lab.slow.rate, keep: lab.slow.keep }, desk: lab.desk, studio: lab.studio, master: LOGIC.masterPayload(lab.master), match: { on: lab.match, rate: musicRate() }, hear: lab.hearing, ease: easing, every: every(), vitals: costly })); sendRoom(); if (cueNow) send({ cue: cueNow }); told1 = ''; share(true) }
+    s.onopen = () => { s.send(JSON.stringify({ key: KEY, listen: listening(), watch: watching(), playing: playing(), settings: payload(), analysis: analysis(), slow: { rate: lab.slow.rate, keep: lab.slow.keep }, desk: lab.desk, studio: lab.studio, master: LOGIC.masterPayload(lab.master), pace: lab.portion, match: { on: lab.match, rate: musicRate() }, hear: lab.hearing, ease: easing, every: every(), vitals: costly })); sendRoom(); if (cueNow) send({ cue: cueNow }); told1 = ''; share(true) }
     s.onmessage = e => {
       const d = JSON.parse(e.data); lab.link = 'on'
       if (d.ask) { if (d.ask === 'diag') Promise.resolve(lab.diagnose?.()).then(o => o && lab.sendDiag(o)).catch(err => console.warn('[lab] diagnostics', err)); return }
@@ -77,6 +77,7 @@
   lab.dynamics = name => lab.setMaster(LOGIC.applyDynamics(lab.master, LOGIC.DYNAMICS[name] ?? {}))
   /** Sets the output device to the music's own rate while it plays. Spotify's music is 44.1 kHz unless it says otherwise. */
   let goal = 44100; const musicRate = () => +P.PlayerAPI._state?.playbackQuality?.playingSampleRateHz || 44100, followRate = () => { const r = musicRate(); if (lab.match && r !== goal) { goal = r; send({ match: { on: true, rate: r } }) } }
+  lab.portion = ['auto', 'short', 'steady'].includes(store.get('portion', 'auto')) ? store.get('portion', 'auto') : 'auto'; lab.setPortion = v => { lab.portion = v; store.set('portion', v); send({ pace: v }); tell() }
   lab.setMatch = v => { lab.match = v; store.set('match', v); send({ match: { on: v, rate: goal = musicRate() } }); settle(); tell() }
   lab.askOutputs = () => send({ devices: 1 }); lab.sendCue = c => { cueNow = c; send({ cue: c }) }; let cueNow = null
   /** Energy, processor and memory of Spotify and Signal Audio every two seconds, while f is given. */

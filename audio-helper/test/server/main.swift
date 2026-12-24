@@ -17,6 +17,7 @@ final class Fake: AudioSource {
     func master(_ s: MasterSettings) { log(["master": s.on, "ceiling": s.limit.ceiling, "makeup": s.comp.makeup, "trim": s.trimL]) }
     func match(_ on: Bool, _ rate: Double) { log(["match": on, "goal": rate]) }
     func bench() { log(["bench": true]) }
+    func portion(_ s: String) { log(["portion": s]) }
     func cue(_ uid: String?, _ gain: Double) { log(["cue": uid ?? "off", "gain": gain]) }
     func devices() { log(["devices": true]) }
     func vitals(_ on: Bool) { log(["vitals": on]) }

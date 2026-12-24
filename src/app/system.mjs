@@ -1,4 +1,4 @@
-import { h, put, write, num, button, select, toggle, note, row, date } from './ui.mjs'
+import { h, put, write, num, button, select, toggle, note, row, date, toast, confirmBox } from './ui.mjs'
 import { sig } from './common.mjs'
 import { perHour, costWindow } from '../ext/care.mjs'
 import { onLab, all, words } from '../space/live.mjs'
@@ -18,6 +18,13 @@ export const SYSTEM_PANELS = [
     // a second of counting every four, so that measuring doesn't cost much itself
     const count = () => { if (dead) return; let n = 0, t0 = 0; const f = t => { if (dead) return; t0 ||= t; n++; if (t - t0 < 1000) raf = requestAnimationFrame(f); else { fps.set(`${num((n - 1) / (t - t0) * 1000, 0)} fps`); if (performance.memory) scripts = performance.memory.usedJSHeapSize / 1048576 } }; raf = requestAnimationFrame(f) }, timer = setInterval(() => !document.hidden && count(), 4000); count()
     if (!L?.watchCosts || L.helper && L.helper < 10) say.textContent = 'Needs a newer Signal Audio.'; else { say.textContent = 'Measuring…'; L.watchCosts(show) } return () => { dead = true; clearInterval(timer); cancelAnimationFrame(raf); L?.watchCosts?.(null) }
+  } },
+  { id: 'fits', title: 'Fits this Spotify', w: 6, build: body => {
+    const S = sig(), l = S.parts?.() ?? [], gone = l.filter(x => !x.ok), v = window.Spicetify?.Platform?.version ?? navigator.userAgent.match(/Spotify\/([\d.]+)/)?.[1]
+    put(body, h('p.sp-lead', {}, gone.length ? `${gone.length} of ${l.length} parts are missing` : `All ${l.length} parts found`), note(`Everything Signal uses of Spotify${v ? ` ${v}` : ''}, looked up just now. Found means it is there, not that Spotify still does the same with it.`), h('ul.sp-fits', {}, [...gone, ...l.filter(x => x.ok)].map(x => h('li' + (x.ok ? '' : '.is-gone'), {}, h('b', {}, x.name), h('span', {}, x.ok ? 'Found' : `Missing: ${x.affects}`)))))
+  } },
+  { id: 'copies', title: 'Settings copies', w: 6, build: body => {
+    const R = sig().recovery, draw = () => { const l = R?.copies().reverse() ?? []; put(body, note('Signal keeps a copy of its settings about once a day, once it has run well for a minute. Going back changes settings, layouts, presets and cues, never your music or your listening history. The settings of now are kept first.'), row(button('Keep a copy now', () => { toast(R.keep('by hand') ? 'Copy kept' : 'Nothing has changed since the last copy'); draw() })), l.length ? l.map(c => row(h('span', {}, `${date(c.at, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}, ${c.why}, ${Object.keys(c.data).length} settings`), h('span.dna-gap'), button('Go back to this', async () => { if (!await confirmBox('Go back to these settings?', `Everything you changed in Signal’s settings since ${date(c.at)} is replaced. You can undo this with the copy that is made now.`, 'Go back')) return; if (R.restore(c.at)) location.reload() }))) : note('No copies yet.')) }; draw()
   } },
   { id: 'care', title: 'Battery care', w: 6, build: body => {
     const S = sig(), now = h('p.dna-big'), what = note(''), draw = () => { const c = S.care(); now.textContent = ['Full speed', 'Lighter', 'As light as possible'][c.step]; what.textContent = `${c.why}. ${['Graphs move as smoothly as your screen allows.', 'Graphs are redrawn about 30 times a second and sound is measured half as often.', 'Graphs are redrawn about 16 times a second and sound is measured a quarter as often. Moving backgrounds stand still.'][c.step]} ${c.background ? 'Background jobs may run.' : 'Background jobs wait.'} How music sounds never changes.` }

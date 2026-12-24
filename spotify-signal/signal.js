@@ -214,7 +214,7 @@
   #sig-palette ul{margin:0;padding:6px;list-style:none;max-height:46vh;overflow:auto} #sig-palette li{display:flex;justify-content:space-between;gap:16px;padding:8px 10px;cursor:pointer}
   #sig-palette li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #sig-palette li span:last-child{color:var(--spice-subtext);font-size:13px;flex:none}
   #sig-palette li[aria-selected=true]{background:var(--spice-highlight-elevated,#1b232c);box-shadow:inset 2px 0 var(--spice-button)}
-  #sig-toast{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:9100;padding:8px 14px;background:var(--spice-main-elevated,#10141a);border:1px solid var(--spice-button);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font-size:14px;pointer-events:none}
+  #sig-toast{position:fixed;inset:auto auto 112px 50%;margin:0;transform:translateX(-50%);z-index:9100;padding:8px 14px;background:var(--spice-main-elevated,#10141a);border:1px solid var(--spice-button);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font-size:14px;pointer-events:none}
   @media (prefers-reduced-motion:reduce){.sig-sw::after{transition:none}}` })
   document.head.append(style); document.body.classList.add('sig-on')
 

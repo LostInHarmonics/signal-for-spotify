@@ -1,3 +1,4 @@
+import { fillWindow } from './full.mjs'
 import { put, h, s, num, pct, mins, date, button, select, slider, segmented, load, note, row, tip, tipText, showTip, hideTip, ranked, table, download, toast, promptBox, confirmBox, css, art, label } from './ui.mjs'
 import { series, isLight, river, calendar, fit } from './charts.mjs'
 import { GraphView, TerrainView, rgb } from './gl.mjs'
@@ -14,7 +15,7 @@ export function explorerPage(root, { state, status, go, args }) {
   root.append(bar, wrap); root.classList.add('is-full')
   const clear = () => { run.abort(); run = new AbortController(); stop?.(); stop = null; view?.stop(); view = null; hideTip(); put(stage, ); put(side, ); stage.classList.remove('is-scroll') }
   const modeBar = select('View', MODES.map(m => [m[0], m[1]]), o.mode, v => { save({ mode: v }); show() })
-  function show() { clear(); put(bar, modeBar, note(MODES.find(m => m[0] === o.mode)[2]), h('span.dna-gap'), button('Full screen', () => document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen(), { cls: '.is-quiet' })); const f = { constellation: graph, galaxy: graph, terrain, solar, river: flow, calendar: days, places, timeline }[o.mode]; f().catch(e => { if (e?.code !== 'cancelled') { put(stage, h('div.dna-empty', { role: 'alert' }, h('p', {}, e.message ?? 'This view could not be drawn'), button('Try again', show))); if (!e.code) sig().note('explorer', e) } }) }
+  function show() { clear(); put(bar, modeBar, note(MODES.find(m => m[0] === o.mode)[2]), h('span.dna-gap'), button('Full screen', () => fillWindow(wrap), { cls: '.is-quiet' })); const f = { constellation: graph, galaxy: graph, terrain, solar, river: flow, calendar: days, places, timeline }[o.mode]; f().catch(e => { if (e?.code !== 'cancelled') { put(stage, h('div.dna-empty', { role: 'alert' }, h('p', {}, e.message ?? 'This view could not be drawn'), button('Try again', show))); if (!e.code) sig().note('explorer', e) } }) }
   const saveImage = () => button('Save image', async () => download(`signal-${o.mode}.png`, await view.picture(), 'image/png'))
 
   // ---------- constellation and galaxy

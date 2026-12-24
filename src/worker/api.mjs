@@ -12,6 +12,7 @@ import { ATTRIBUTIONS, attribute } from '../core/genres.mjs'
 import { exportBackup, restoreBackup } from '../core/backup.mjs'
 import { reportJson, reportCsv, reportHtml, csv, parseCsv } from '../core/report.mjs'
 import { checkIntegrity } from '../core/diag.mjs'
+import { checkStatistics } from '../core/consistency.mjs'
 import { plain } from '../core/dict.mjs'
 import { DAY, dayName } from '../core/time.mjs'
 import { migrate } from '../core/store.mjs'
@@ -341,6 +342,7 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
       const timing = Object.fromEntries([...e.timing].map(([k, v]) => [k, { runs: v.runs, avgMs: +(v.total / v.runs).toFixed(1), maxMs: +v.max.toFixed(1) }])), g = await e.loadGenres()
       return { rev: e.rev, plays: e.table.n, songs: rows().length, artists: dict().artists.rows.length, albums: dict().albums.rows.length, schema: await e.store.get('meta', 'schema'), cache: e.cache.stats(), timing, network: { ...e.client.stats }, jobs: (await e.jobs.list()).slice(0, 12).map(({ params, cursor, ...j }) => j), genres: g ? { scanned: g.scanned, total: g.size.length } : null, stores: Object.fromEntries(await Promise.all(['meta', 'dict', 'events', 'jobs', 'derived', 'genres', 'user', 'backup'].map(async s => [s, (await e.store.keys(s)).length]))) }
     },
+    async consistency() { const { checks, failed } = checkStatistics(await ctx()); return { count: checks.length, failed: failed.slice(0, 20), periods: new Set(checks.map(c => c.period)).size } },
     async integrity() { const ev = (await e.store.entries('events')).reduce((s, x) => s + x[1].n, 0), so = (await e.store.entries('dict', 'tracks:')).reduce((s, x) => s + x[1].length, 0); return checkIntegrity(e, { plays: ev, songs: so }) },
     async clearCaches() { await e.store.batch([{ store: 'derived', clear: true }, { store: 'genres', key: 'index', del: true }]); e.genreIndex = null; audioCache = null; soundCache = null; sectionMap = null; e.commit(); return true },
     /** Gives back memory that can be made again from the store. */

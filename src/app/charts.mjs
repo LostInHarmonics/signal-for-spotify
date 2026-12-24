@@ -9,10 +9,11 @@ const nice = max => { if (!(max > 0)) return 1; const p = 10 ** Math.floor(Math.
 // One listener for every chart. It holds them loosely, so a chart whose page is gone can be cleared from memory even if nobody stopped it.
 const drawn = new Set(); let listening = false
 function recolor() { for (const r of drawn) { const c = r.deref(); c?.box.isConnected ? c.go() : c || drawn.delete(r) } }
-/** Redraws a chart when its box changes size or the colors change. Returns a cleanup. */
+/** Redraws a chart when its box changes size or the colors change. Returns a cleanup, and also stops by itself once its page is gone. */
 export function fit(box, draw) {
-  let w = 0, t = 0; const go = () => { if (box.clientWidth) draw(box.clientWidth, box.clientHeight) }, ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - w) < 2 && Math.abs(box.clientHeight - t) < 2) return; w = box.clientWidth; t = box.clientHeight; go() }), me = box.chart = { box, go }, ref = new WeakRef(me)
-  if (!listening) { listening = true; addEventListener('signal:colors', recolor) } drawn.add(ref); for (const r of drawn) if (!r.deref()) drawn.delete(r); ro.observe(box); go(); return () => { ro.disconnect(); drawn.delete(ref) }
+  let w = 0, t = 0, shown = false; const go = () => { if (box.clientWidth) draw(box.clientWidth, box.clientHeight) }, ro = new ResizeObserver(() => { if (box.isConnected) shown = true; else if (shown) { ro.disconnect(); drawn.delete(ref); return }; if (Math.abs(box.clientWidth - w) < 2 && Math.abs(box.clientHeight - t) < 2) return; w = box.clientWidth; t = box.clientHeight; go() }), me = box.chart = { box, go }, ref = new WeakRef(me)
+  if (!listening) { listening = true; addEventListener('signal:colors', recolor) } drawn.add(ref); for (const r of drawn) if (!r.deref()) drawn.delete(r); ro.observe(box); go(); setTimeout(() => { if (!shown && !box.isConnected) { ro.disconnect(); drawn.delete(ref) } }, 8000)      // its answer came after the page had gone
+  return () => { ro.disconnect(); drawn.delete(ref) }
 }
 
 /** One line or filled area per measure, one shared scale. points: [{ label, value|null }]. Gaps in the data stay gaps. */
@@ -28,7 +29,9 @@ export function lineChart(points, { area = true, format = num, height = 150, onc
     for (const r of runs.filter(q => q.length)) { if (area && r.length > 1) g.append(s('path', { d: `${line(r)}L${r.at(-1)[0]},${8 + ih}L${r[0][0]},${8 + ih}Z`, class: 'dna-area' })); g.append(r.length > 1 ? s('path', { d: line(r), class: 'dna-lineplot' }) : s('circle', { cx: r[0][0], cy: r[0][1], r: 3, class: 'dna-dot' })) }
     const cross = s('line', { y1: 8, y2: 8 + ih, class: 'dna-cross', visibility: 'hidden' }), dot = s('circle', { r: 4, class: 'dna-dot', visibility: 'hidden' }); g.append(cross, dot); box.replaceChildren(g)
     const at = e => { const r = box.getBoundingClientRect(), z = r.width / W; return Math.max(0, Math.min(points.length - 1, Math.round(((e.clientX - r.left) / z - L) / iw * (points.length - 1)))) }
-    box.onpointermove = e => { const i = at(e), p = points[i], ok = p.value !== null && p.value !== undefined; cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', ok ? 'visible' : 'hidden'); if (ok) { dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(p.value)) } showTip(tipText(p.label, ok ? format(p.value) : 'No plays on record', p.extra), e.clientX, e.clientY) }
+    const point = (i, cx, cy) => { const p = points[i], ok = p.value !== null && p.value !== undefined; cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible'); dot.setAttribute('visibility', ok ? 'visible' : 'hidden'); if (ok) { dot.setAttribute('cx', x(i)); dot.setAttribute('cy', y(p.value)) } showTip(tipText(p.label, ok ? format(p.value) : 'No plays on record', p.extra), cx, cy) }; let on = -1
+    box.onpointermove = e => { on = at(e); point(on, e.clientX, e.clientY) }
+    box.tabIndex = 0; box.onkeydown = e => { const n = points.length, to = { ArrowRight: on + 1, ArrowLeft: on < 0 ? n - 1 : on - 1, Home: 0, End: n - 1 }[e.key]; if (to !== undefined && n) { e.preventDefault(); on = Math.max(0, Math.min(n - 1, to)); const r = box.getBoundingClientRect(), z = r.width / W; point(on, r.left + x(on) * z, r.top + 20) } else if ((e.key === 'Enter' || e.key === ' ') && onclick && on >= 0) { e.preventDefault(); onclick(points[on]) } else if (e.key === 'Escape') box.onpointerleave() }; box.onblur = () => box.onpointerleave()
     box.onpointerleave = () => { cross.setAttribute('visibility', 'hidden'); dot.setAttribute('visibility', 'hidden'); hideTip() }; box.onclick = onclick ? e => onclick(points[at(e)]) : null; box.classList.toggle('is-click', !!onclick)
   })
   return box

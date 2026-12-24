@@ -53,3 +53,21 @@ final class Surroundings {
         let w = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: queue); w.setEventHandler { [weak self, weak w] in guard let w else { return }; self?.onMemory?(w.data.contains(.critical) ? "critical" : "warning") }; w.resume(); watch = w; tell()
     }
 }
+
+/// Sizes and delays that decide how often the processor and the sound device are woken.
+enum Pace {
+    /// Seconds in one step of the Mac's clock.
+    static let tick: Double = { var t = mach_timebase_info_data_t(); mach_timebase_info(&t); return Double(t.numer) / Double(t.denom) / 1e9 }()
+    /// Samples handled at a time. Short portions answer a knob sooner and cost more; while mixing, five milliseconds can't be felt. The same length in time at every sample rate.
+    static func block(process: Bool, mixing: Bool, wish: String, cushion: UInt32, fs: Double) -> UInt32 {
+        guard process else { return UInt32(listeningFrames) }; let base = wish == "steady" ? UInt32(playingFrames) : wish == "short" || mixing ? 256 : UInt32(playingFrames)
+        let scale: Double = max(1, (fs / 48000).rounded(.down)), full = Double(playingFrames) * scale; return UInt32(min(Double(base) * scale * Double(max(1, cushion)), max(full, Double(base) * scale)))
+    }
+    static let watched = 0.04                 // seconds between reports while someone looks
+    static let slow = 0.2                     // while playing slower: often enough to find a join in time
+    static let rest = 8.0                     // after this much pause the sound device is let go
+    static let playingFrames: UInt32 = 2048   // 43 ms at 48 kHz: four times fewer wakeups than the usual 512, still in step with video
+    static let listeningFrames: UInt32 = 4096 // measuring only; nothing waits for it
+    /// With nobody looking, loudness is still kept for the whole track, but worked out in larger portions. Never more than half of what the buffer holds.
+    static func unwatched(_ fs: Double) -> Double { min(0.5, 0.5 * 65536 / max(fs, 8000)) }
+}

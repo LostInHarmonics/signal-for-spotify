@@ -1,5 +1,33 @@
 # Changes
 
+## 2.3.0-beta.3
+
+**Fixed**
+
+- **Full screen for a panel** could cover everything with no way out. It now fills Spotify's window on a solid background, and always has **Close** and Esc
+- The panel menus are no longer cut off at the edge of the page, and entries that would do nothing are greyed out
+- Rearranging panels on **Songs** could break that page
+- *Listen*, *Studio* and *Mix* had ended up on the same page. Each now keeps its own
+- A small leak each time a chart was closed
+
+**New**
+
+- **Decks answer sooner.** Sound is handled in portions of about 5 ms while you mix, instead of about 43, and steps back by itself if the Mac can't keep up. **Signal path > Delay** sets it by hand
+- **Tour**, at the foot of the sidebar: two minutes through the real pages
+- **Keyboard everywhere.** Press **?** for the list
+- **Safe mode** after three starts in a row that got nowhere, and **System > Settings copies** to go back to earlier settings
+- **System > Fits this Spotify** looks up everything Signal needs in the running app, and tells you if something is gone after a Spotify update
+- **Workspace: Share…** gives a layout as text or a file, and **Own window** puts the whole board in a window for another screen
+- Two artwork looks that move with the sound: *Ring* and *Waves*
+- Spotify's settings and profile pages share Signal's look
+- Signal Audio can be signed with a certificate of your own, so macOS doesn't take every update for a new app ([how](docs/CONFIGURATION.md#signal-audio))
+
+**Checked more strictly**
+
+- Every sound stage is compared with stored results at three sample rates, 711 checks in all
+- Statistics that can be worked out in two ways are, and have to agree
+- Contrast is measured on the drawn pages, not only by calculation
+
 ## 2.3.0-beta.2
 
 - **Sound and mixing come first**: in the sidebar, in the guides, and the first time you open Signal. The tutorial has a first evening for audiophiles

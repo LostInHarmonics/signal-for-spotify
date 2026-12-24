@@ -1,0 +1,9 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { packLayout, readLayout } from '../src/space/share.mjs'
+const IDS = ['now', 'spectrum', 'order', 'notes', 'my.panel']
+test('a layout survives being shared, with order and sizes', () => { const b = { '#order': ['spectrum', 'now', 'notes'], spectrum: { w: 8, h: 320 }, notes: { hidden: true }, order: { closed: true }, 'my.panel': { hidden: true } }, t = JSON.stringify(packLayout('Mine', b, IDS)), r = readLayout(t, IDS); assert.equal(r.name, 'Mine'); assert.deepEqual(r.board['#order'], ['spectrum', 'now', 'order']); assert.deepEqual(r.board.spectrum, { w: 8, h: 320 }); assert.deepEqual(r.board.order, { closed: true }); assert.deepEqual(r.board.notes, { hidden: true }); assert.deepEqual(r.missing, []) })
+test('the older way of saving the order is understood', () => assert.deepEqual(packLayout('x', { order: ['notes', 'now'] }, ['now', 'notes']).panels.map(p => p.id), ['notes', 'now']))
+test('panels that don’t exist here are named and left out', () => assert.deepEqual(readLayout('{"kind":"signal-layout","version":1,"panels":[{"id":"now"},{"id":"other.thing"}]}', IDS).missing, ['other.thing']))
+test('nothing unexpected gets through', () => { const r = readLayout(JSON.stringify({ kind: 'signal-layout', version: 1, name: 'a\u0007b'.repeat(40), panels: [{ id: 'now', w: 999, h: -5, onclick: 'x' }, { id: '__proto__' }, { id: '<b>' }, { id: 'now', w: 3 }, 5, null] }), IDS); assert.deepEqual(r.board.now, { w: 12, h: 90 }); assert.equal(r.name.length, 40); assert.ok(!r.name.includes('\u0007')); assert.deepEqual(r.missing, ['__proto__']) })
+test('says what is wrong with something else', () => { for (const [t, m] of [['hello', /isn’t a Signal layout/], ['{"kind":"x"}', /isn’t/], ['{"kind":"signal-layout","version":9,"panels":[]}', /newer/], ['{"kind":"signal-layout","version":1,"panels":[{"id":"nope"}]}', /None/]]) assert.throws(() => readLayout(t, IDS), m) })

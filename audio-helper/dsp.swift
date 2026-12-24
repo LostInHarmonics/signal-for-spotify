@@ -40,6 +40,9 @@ struct Settings: Codable, Equatable {
     }
 }
 
+/// Takes out what isn't a sound: a sample that is no number would stay in every filter for good and silence everything after it.
+func scrub(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int) { for k in 0..<n { if !(abs(l[k]) <= 8) { l[k] = 0 }; if !(abs(r[k]) <= 8) { r[k] = 0 } } }
+
 /// Single-writer, single-reader ring of stereo frames.
 final class Ring {
     let size: Int, mask: Int, data: UnsafeMutablePointer<Float>

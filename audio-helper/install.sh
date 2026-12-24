@@ -14,7 +14,10 @@ cat > "$N/Contents/Info.plist" <<'P'
 <key>NSAudioCaptureUsageDescription</key><string>Signal Audio listens to Spotify's sound to show the spectrum and loudness, to recognize instruments if you ask for that, and to apply your EQ, crossfeed, pitch, slower playback and the DJ mixer. Nothing is recorded.</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>local.signal.audio</string><key>CFBundleURLSchemes</key><array><string>signal-audio</string></array></dict></array></dict></plist>
 P
-codesign --force -s - "$N" 2>/dev/null; mkdir -p "${A:h}"
+# macOS ties the permission to capture audio to the app's signature. Without a certificate that is this exact build, so every update asks again.
+# To avoid that, put the name of a code signing certificate of yours in audio-helper/signing-name.local
+ID=; if [ -s signing-name.local ]; then ID=$(security find-identity -p codesigning 2>/dev/null | grep -F "\"$(head -1 signing-name.local)\"" | awk '{print $2; exit}'); [ -n "$ID" ] || echo "note: the certificate in signing-name.local was not found, so macOS will ask for its permission again"; fi
+codesign --force --timestamp=none -s "${ID:--}" "$N" 2>/dev/null; mkdir -p "${A:h}"
 # The keeper (keepalive.sh) is paused during the swap: macOS remembers which copy it started, and would first refuse the new one
 D="gui/$(id -u)"; P="$HOME/Library/LaunchAgents/local.signal.audio.keeper.plist"; KEPT=; if launchctl print "$D/local.signal.audio.keeper" >/dev/null 2>&1; then KEPT=1; launchctl bootout "$D/local.signal.audio.keeper" 2>/dev/null || true; fi
 pkill -x SignalAudio || true; for i in {1..30}; do pgrep -x SignalAudio >/dev/null || break; sleep .1; done

@@ -11,9 +11,15 @@ zsh audio-helper/test/run.sh
 node --test 'lab-tab/test/*.test.mjs'
 node tools/demo/check.mjs /tmp/pages 1400,980,700     # opens every page outside Spotify: errors, cut-off text, things sticking out, pictures
 node tools/demo/buttons.mjs dna-dna,lab-eq            # presses every control on those pages and lists the ones that do nothing
+node tools/demo/tiles.mjs dna-dna,dna-sound            # presses every entry of every panel menu
+node tools/demo/keys.mjs                               # can everything be reached and seen without a mouse?
+node tools/demo/contrast.mjs all light,dark,black 1/4  # contrast of the text as drawn; run the four parts side by side
+node tools/demo/soak.mjs 3600                          # goes through the pages again and again and counts what stays behind
 node tools/dev/audit.mjs             # exports, requests and styles nobody uses
 node tools/test-install.mjs show     # installs, fails and uninstalls in a pretend home folder; the real one is never touched
 ```
+
+`audio-helper/test/golden` compares 18 sound stages at three sample rates with stored results. After a change that is meant to be heard, run it with `--write` and commit the new `golden.json` with the reason.
 
 On GitHub, `install.yml` installs on clean Macs with the current Spotify and Spicetify. Start it from the Actions tab when Spotify has a new version, then add the result to `tools/compat.json` and [COMPATIBILITY.md](COMPATIBILITY.md).
 

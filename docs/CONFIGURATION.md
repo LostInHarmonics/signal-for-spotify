@@ -61,6 +61,14 @@ The check prints `All readable`, or the weakest contrast of each version that ne
 
 It starts at login, and macOS restarts it after a crash. `zsh audio-helper/keepalive.sh off` makes it a plain login item instead. Quit it from its waveform icon in the menu bar.
 
+**Fewer permission prompts (optional).** macOS remembers the permission to capture audio by the app's signature. Without a certificate that is this exact build, so an update can ask again. If you have a code signing certificate in your keychain, put its name in a file, and install again:
+
+```bash
+echo "Name of my certificate" > audio-helper/signing-name.local && zsh audio-helper/install.sh
+```
+
+You can make one in Keychain Access: **Certificate Assistant > Create a Certificate…**, type *Code Signing*. Anything that can use that certificate can pass itself off as Signal Audio, so make one only for this. Git ignores the file.
+
 ## Showing what you play on Discord (optional)
 
 Discord only shows this for an application of your own, which is free:

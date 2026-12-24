@@ -1,4 +1,6 @@
 import { createState } from './state.mjs'
+import { createRecovery } from './recover.mjs'
+import { examineHere } from './needs.mjs'
 import { createRpc } from './rpc.mjs'
 import { createSpotify } from './spotify.mjs'
 import { createScan } from './scan.mjs'
@@ -19,6 +21,7 @@ export async function startService() {
   window.__sig?.stop()
 
   const state = createState({ storage: localStorage, defaults: { period: { kind: 'lifetime' }, credit: 'split', method: 'equal', compact: false, calm: false, flags: { daily: true, diagnostics: false }, safe: false, page: 'dna' } })
+  const recovery = createRecovery({ storage: localStorage }), boot = recovery.begin(); if (boot.safe) state.set('safe', true)
   const errors = new Ring(60), listeners = new Map(), timers = new Set()
   const on = (event, f) => { if (!listeners.has(event)) listeners.set(event, new Set()); listeners.get(event).add(f); return () => listeners.get(event).delete(f) }, tell = (event, data) => { for (const f of [...listeners.get(event) ?? []]) try { f(data) } catch (e) { note('listener', e) } }
   const note = (where, e) => errors.push({ at: Date.now(), where, ...redact({ code: e?.code, message: String(e?.message ?? e), stack: e?.stack }) })
@@ -42,6 +45,11 @@ export async function startService() {
     return true
   }
   const user = () => window.__lab?.fm?.user || state.get('statsfm') || null
+  // ---------- after a crash, or a new Spotify
+  const parts = () => examineHere({ P, w: window, q: x => document.querySelector(x) }), version = () => String(P.version ?? navigator.userAgent.match(/Spotify\/([\d.]+)/)?.[1] ?? '')
+  const say = t => window.__signal?.toast?.(t); addEventListener('pagehide', recovery.end)
+  later(() => { recovery.steady(); const v = version(), was = state.get('spotify'), gone = parts().filter(x => !x.ok); for (const x of gone) note('spotify.missing', Error(`${x.name}: ${x.affects}`)); if (was && was !== v) say(gone.length ? `Spotify was updated, and ${gone.length === 1 ? 'one part' : gone.length + ' parts'} Signal uses can’t be found. See System.` : 'Spotify was updated. Everything Signal uses is still there.'); if (v && was !== v) state.set('spotify', v) }, 6e4)
+  if (boot.safe) later(() => say('Signal didn’t get going three times in a row, so safe mode is on. System > Settings copies can go back to earlier settings.'), 6e3)
   /** Newest plays: this Mac's log at once, stats.fm if a day has passed (or when asked). Only after a first full import. */
   async function topUp(force = false) {
     const s = await call('status')
@@ -88,6 +96,6 @@ export async function startService() {
 
   const onError = e => { const f = e.filename ?? e.reason?.stack ?? ''; if (/signal|lab|dna|everynoise/i.test(f)) note('window', e.error ?? e.reason ?? e.message) }
   addEventListener('error', onError); addEventListener('unhandledrejection', onError)
-  window.__sig = { version: VERSION, state, call, on, spotify, scan, samples, givePasses, tasks, care: () => care, slim, topUp, prepare, hold: rpc.hold, shareGenres, diagnostics, note, errors, user, worker: rpc.info, restart: rpc.close, stop() { events?.removeListener?.('update', follow); passes.close(); tasks.stop(); removeEventListener('signal:power', updateCare); removeEventListener('signal:memory', onMemory); document.removeEventListener('playing', began, true); for (const v of held) if (v.isConnected) v.play().catch(() => {}); removeEventListener('blur', gone); removeEventListener('focus', back); clearTimeout(leaving); for (const t of ['pointerdown', 'keydown', 'wheel']) removeEventListener(t, touch, { capture: true }); for (const t of timers) clearTimeout(t); rpc.close(); if (url) URL.revokeObjectURL(url); removeEventListener('signal:diagnostics', share); removeEventListener('error', onError); removeEventListener('unhandledrejection', onError); listeners.clear() } }
+  window.__sig = { version: VERSION, state, recovery, parts, call, on, spotify, scan, samples, givePasses, tasks, care: () => care, slim, topUp, prepare, hold: rpc.hold, shareGenres, diagnostics, note, errors, user, worker: rpc.info, restart: rpc.close, stop() { removeEventListener('pagehide', recovery.end); events?.removeListener?.('update', follow); passes.close(); tasks.stop(); removeEventListener('signal:power', updateCare); removeEventListener('signal:memory', onMemory); document.removeEventListener('playing', began, true); for (const v of held) if (v.isConnected) v.play().catch(() => {}); removeEventListener('blur', gone); removeEventListener('focus', back); clearTimeout(leaving); for (const t of ['pointerdown', 'keydown', 'wheel']) removeEventListener(t, touch, { capture: true }); for (const t of timers) clearTimeout(t); rpc.close(); if (url) URL.revokeObjectURL(url); removeEventListener('signal:diagnostics', share); removeEventListener('error', onError); removeEventListener('unhandledrejection', onError); listeners.clear() } }
   dispatchEvent(new Event('signal:engine'))
 }

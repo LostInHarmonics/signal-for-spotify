@@ -38,6 +38,7 @@ flowchart LR
 | `src/worker` | `api.mjs` answers named requests with plain data; `main.mjs` is the message loop | The only place that opens the database |
 | `src/ext` | Always-loaded service (`window.__sig`): shared state, worker link, all Spotify access | Anything that changes the account is marked and only called from a click |
 | `src/app` | Pages, panels, charts, WebGL views | No calculations beyond display |
+| `src/ext/recover.mjs`, `needs.mjs` | Copies of the settings and safe mode; what Signal needs of the running Spotify | The tests in `needs.mjs` only look, they never change anything |
 | `src/space` | The Workspace board and its panels | A hidden panel is stopped, not just covered |
 | `spotify-signal/signal-space.js` | The sidebar all pages share, opening pages, the floating window, artwork mode, plugins, workspace layouts | Every page asks it for its place: `__space.nav`, `open`, `at` |
 | `src/dj` | The decks. `engine.mjs` runs them and stays when you leave the page, `midi.mjs` reads and answers controllers, `main.mjs` draws | Timing comes from Signal Audio's messages, so it holds when the window is covered. The arithmetic is in `src/core/mix.mjs` |

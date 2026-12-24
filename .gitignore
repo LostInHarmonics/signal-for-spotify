@@ -36,3 +36,5 @@ node_modules/
 # Color schemes of your own
 spotify-signal/schemes.local.js
 *.local.js
+
+signing-name.local

@@ -1,6 +1,11 @@
 import Foundation
 import Darwin
 var bad = 0; func check(_ n: String, _ ok: Bool, _ note: String = "") { if !ok { bad += 1 }; print(ok ? "PASS" : "FAIL", n, note) }
+// ---- how much sound is handled at a time
+do { func b(_ on: Bool, _ mix: Bool, _ w: String, _ c: UInt32 = 1, _ fs: Double = 48000) -> UInt32 { Pace.block(process: on, mixing: mix, wish: w, cushion: c, fs: fs) }
+    check("listening only: large portions", b(false, false, "short") == 4096 && b(false, true, "auto") == 4096); check("with sound processing: 2048, while mixing: 256", b(true, false, "auto") == 2048 && b(true, true, "auto") == 256)
+    check("asked for short or steady", b(true, false, "short") == 256 && b(true, true, "steady") == 2048); check("a Mac that can't keep up gets longer portions, never longer than usual", b(true, true, "auto", 2) == 512 && b(true, true, "auto", 8) == 2048 && b(true, true, "auto", 64) == 2048 && b(true, false, "steady", 8) == 2048)
+    check("the same time at every sample rate", b(true, true, "auto", 1, 96000) == 512 && b(true, true, "auto", 1, 44100) == 256 && b(true, false, "auto", 1, 192000) == 8192) }
 // ---- what things cost
 check("the graphics process is known by what it was started with", Vitals.startedForGraphics(ArraySlice("Spotify Helper\0--type=gpu-process\0--x".utf8)) && !Vitals.startedForGraphics(ArraySlice("Spotify Helper\0--type=utility\0--was=--type=gpu-process".utf8)) && Vitals.part("/Applications/Spotify.app/Contents/Frameworks/Spotify Helper.app/Contents/MacOS/Spotify Helper", own: false, gpu: true) == "graphics" && Vitals.part("/Applications/Spotify.app/Contents/Frameworks/Spotify Helper.app/Contents/MacOS/Spotify Helper", own: false) == "other")
 check("processes are told apart", Vitals.part("/Applications/Spotify.app/Contents/Frameworks/Spotify Helper (Renderer).app/Contents/MacOS/Spotify Helper (Renderer)", own: false) == "page" && Vitals.part("/Applications/Spotify.app/Contents/MacOS/Spotify", own: false) == "app" && Vitals.part("/x/y", own: true) == "helper" && Vitals.part("/Applications/Safari.app/Contents/MacOS/Safari", own: false) == nil)

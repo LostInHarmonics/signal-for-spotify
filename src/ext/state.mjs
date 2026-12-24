@@ -3,7 +3,8 @@ export function createState({ storage, prefix = 'sig2:', defaults = {}, now = Da
   const values = new Map(), subs = new Map()
   const read = k => { try { const v = storage.getItem(prefix + k); return v === null ? undefined : JSON.parse(v) } catch { return undefined } }
   return {
-    get(k) { if (!values.has(k)) values.set(k, read(k) ?? structuredClone(defaults[k])); return values.get(k) },
+    // A saved value of another kind than expected (a damaged or much older one) would break whatever reads it, so the default is used instead
+    get(k) { if (!values.has(k)) { const v = read(k), d = defaults[k], fits = v !== undefined && v !== null && (d === undefined || typeof v === typeof d && Array.isArray(v) === Array.isArray(d)); values.set(k, fits ? v : structuredClone(d)) } return values.get(k) },
     set(k, v, { save = true } = {}) {
       if (JSON.stringify(v) === JSON.stringify(this.get(k))) return
       values.set(k, v)

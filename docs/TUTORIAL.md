@@ -12,6 +12,8 @@ A walk through everything in Signal, from the first minute to the last page. You
 
 **The sidebar.** All pages are listed on the left in five groups: *Sound*, *Mix*, *Music*, *You* and *Setup*. In a narrow window it shrinks to icons; the small button at its foot does the same by hand.
 
+**The tour.** New here? Click **Tour** at the foot of the sidebar. It walks you through the real pages in about two minutes, and picks up where you left it.
+
 **Cmd + J** finds everything: Signal's pages, songs, artists, playlists, and commands such as *Open queue*. Type a few letters and press Return.
 
 **Panels.** Most pages are made of panels. Point at one and press **⋯**:
@@ -20,9 +22,11 @@ A walk through everything in Signal, from the first minute to the last page. You
 |---|---|
 | **Move earlier**, **Move later** | Changes the order. You can also drag the dots at its left edge |
 | **Wider**, **Narrower**, **Original size** | Changes the size. You can also drag its lower right corner |
-| **Full screen** | Only this panel. Esc ends it |
+| **Full screen** | This panel fills Spotify's window. **Close** or Esc ends it |
 | **Pop out** | Puts it in a small window that stays on top of other apps |
 | **Hide** | Takes it away. Hidden panels are listed at the end of the page |
+
+**Without a mouse.** Press **?** for every shortcut. The arrow keys move through the sidebar, Option + ↑ or ↓ goes to the page above or below, and Tab reaches every control.
 
 **Reset layout** appears once you have changed something, and puts everything back.
 
@@ -89,7 +93,7 @@ Spotify usually sends the time of each line only, so the words inside a line are
 
 **Play counts.** With stats.fm, your own plays appear beside songs in lists and under the names of songs and artists.
 
-**Artwork.** Cmd + J, *Artwork mode*: the cover, a turning record or the lyrics on the whole screen. *Artwork in its own window* keeps it beside your work.
+**Artwork.** Cmd + J, *Artwork mode*: the cover, a turning record, the lyrics, or the cover with the sound moving around it (*Ring*, *Waves*) on the whole screen. *Artwork in its own window* keeps it beside your work.
 
 ## 5. Sound
 
@@ -111,7 +115,7 @@ The spectrum shows which notes are loud, low on the left. **Freeze** holds it; *
 
 ### Signal path
 
-Every step from the stream to your ears, what it does and how long it takes. **Untouched playback** says whether Spotify's output is bit-exact; for that, set Spotify's volume to full and switch off its normalization, equalizer and crossfade. **Match the output to the music's sample rate** avoids a conversion. **Measure** tests distortion silently. **Every part of Signal Audio** shows what works, and **Copy report** copies it for a bug report.
+Every step from the stream to your ears, what it does and how long it takes. **Untouched playback** says whether Spotify's output is bit-exact; for that, set Spotify's volume to full and switch off its normalization, equalizer and crossfade. **Match the output to the music's sample rate** avoids a conversion. **Measure** tests distortion silently. **Delay** decides how sound is handled: *automatic* answers quickly while you mix and saves power otherwise, *shortest* always answers quickly, *steadiest* helps if you ever hear crackling. **Every part of Signal Audio** shows what works, and **Copy report** copies it for a bug report.
 
 ### Equalizer
 
@@ -167,6 +171,9 @@ Choose a source and an energy curve, then **Make the set**. The percentage befor
 ### Workspace
 
 Your own page. **Add a panel…** from the list, arrange them, and **Save as…** to keep it. The three buttons at the top right of Spotify, *Listen*, *Studio* and *Mix*, each open a workspace of their own; which one, you choose at the top of the page. [Plugins](PLUGINS.md) add more panels.
+
+- **Own window** puts the whole board in a window you can drag to another screen. It stays on top.
+- **Share…** gives you the layout as text or a file for someone else, or for another Mac. It holds the names and sizes of the panels and nothing about you. The same place reads one you were given.
 
 ## 7. Music
 
@@ -232,6 +239,10 @@ Choose a view at the top. *Constellation* links artists that share genres or lis
 
 **System.** **What it costs right now** shows power, processor and memory for each part, averaged over the same 30 seconds, and what they add up to. **Background jobs** are small chores that wait for a quiet moment; switch off what you don't want. **Player in the menu bar** gives you play, next, like and the cover without opening Spotify. **Show what I play on Discord** needs a free application ID ([how](CONFIGURATION.md#showing-what-you-play-on-discord-optional)).
 
+**Fits this Spotify** lists what Signal needs from Spotify and whether it is there. Look here first after Spotify has updated itself.
+
+**Settings copies.** Signal keeps a copy of its settings about once a day. **Go back to this** returns to one; your listening history isn't touched. **Keep a copy now** is a good idea before you change a lot.
+
 **Keys.** Under **Customize > Keys** you can change every shortcut. The full list is in the [feature overview](FEATURES.md#keys).
 
 ## 10. Battery
@@ -260,4 +271,5 @@ The music itself is never changed. **System > Battery care** overrides all of th
 2. Sound pages empty? Check the waveform icon in the menu bar, then **Signal path**.
 3. Everything gone? Spotify updated itself: run `spicetify backup apply`.
 4. Look it up under [troubleshooting](TROUBLESHOOTING.md).
-5. **System > Details for troubleshooting > Export** makes a report without names, keys or paths.
+5. Something odd since you changed a setting? **System > Settings copies** goes back to an earlier day.
+6. **System > Details for troubleshooting > Export** makes a report without names, keys or paths.

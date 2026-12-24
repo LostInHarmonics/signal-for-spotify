@@ -1,4 +1,4 @@
-// node colors.mjs [--all] : prints the weakest contrast in every scheme, calm and filled, and writes Signal/color.ini (used for the moment before signal-colors.js starts, and by `spicetify config color_scheme`).
+// node colors.mjs [--all] [--check] : --check only looks and writes nothing. prints the weakest contrast in every scheme, calm and filled, and writes Signal/color.ini (used for the moment before signal-colors.js starts, and by `spicetify config color_scheme`).
 // Schemes from schemes.local.js are checked too, but never written to a file. Text is also measured where the light behind a see-through panel is strongest.
 import fs from 'fs'; import vm from 'vm'
 const here = new URL('.', import.meta.url), local = new URL('schemes.local.js', here), all = process.argv.includes('--all')
@@ -11,5 +11,5 @@ for (const id of Object.keys(SCHEMES)) for (const mode of ['light', 'dark', 'bla
   if (fail || all) console.log((fail ? 'LOW ' : 'ok  ') + `${id} ${mode}${fill ? ' filled' : ''}`.padEnd(30), Object.entries(v).map(([k, x]) => `${k} ${x.toFixed(2)}`).join('  '), ` accent/warn ${gap}°`)
 }
 const open = load('null'), title = id => id === 'signal' ? 'Signal' : id[0].toUpperCase() + id.slice(1)
-fs.writeFileSync(new URL('Signal/color.ini', here), Object.keys(open.SCHEMES).flatMap(id => ['light', 'dark'].map(mode => `[${title(id)}${mode === 'light' ? 'Light' : ''}]\n` + Object.entries(open.build(id, mode, true).tokens).map(([k, x]) => `${k.padEnd(18)} = ${x.slice(1).toUpperCase()}`).join('\n'))).join('\n\n') + '\n')
+if (!process.argv.includes('--check')) fs.writeFileSync(new URL('Signal/color.ini', here), Object.keys(open.SCHEMES).flatMap(id => ['light', 'dark'].map(mode => `[${title(id)}${mode === 'light' ? 'Light' : ''}]\n` + Object.entries(open.build(id, mode, true).tokens).map(([k, x]) => `${k.padEnd(18)} = ${x.slice(1).toUpperCase()}`).join('\n'))).join('\n\n') + '\n')
 console.log(`${Object.keys(SCHEMES).length} schemes, ${n} versions. Weakest: text ${low.text.toFixed(1)}, small text ${low.sub.toFixed(1)}, accent ${low.accent.toFixed(1)}. ${bad ? `${bad} need work` : 'All readable'}`); process.exitCode = bad ? 1 : 0

@@ -92,6 +92,7 @@ final class Server {
         if let v = j["hear"] as? Bool { source.hear(v) }
         if let v = j["master"] as? [String: Any] { let s = MasterSettings(v); polishing = s.on; source.master(s); wantAudio() }
         if let v = j["match"] as? [String: Any] { source.match(v["on"] as? Bool ?? false, v["rate"] as? Double ?? 44100) }
+        if let v = j["pace"] as? String { source.portion(v) }
         if j["bench"] != nil { source.bench() }
         if let v = j["cue"] as? [String: Any] { source.cue(v["uid"] as? String, v["gain"] as? Double ?? 0.7) }
         if j["devices"] != nil { source.devices() }

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { demo, features, statsfm, cover } from './data.mjs'
 const R = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), file = f => fs.readFileSync(path.join(R, f), 'utf8'), nap = ms => new Promise(r => setTimeout(r, ms))
 const PAGE = `<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%;background:var(--spice-main);font-family:-apple-system,sans-serif}.Root__top-container{box-sizing:border-box;height:100vh;padding:8px}.Root__main-view{height:100%;overflow:hidden}</style><link rel=stylesheet href=/tab.css><link rel=stylesheet href=/theme.css>
-<div class="Root__top-container"><div class="Root__main-view"><div id="here"></div></div></div><div class="Root__now-playing-bar"></div><script>
+<div class="Root__top-container"><div class="Root__main-view"><div id="here"></div></div></div><div class="Root__now-playing-bar"></div><script>localStorage['space:tour']='"seen"';
 const B=window.Blob;window.Blob=class extends B{constructor(p,o){super(o?.type==='text/javascript'?["{const f=self.fetch;self.fetch=(u,o)=>f(String(u).replace('https://api.stats.fm/api/v1','"+location.origin+"/fm'),o)};",...p]:p,o)}}
 const q=new URLSearchParams(location.search);localStorage.setItem('signal:colors',JSON.stringify({scheme:q.get('scheme')||'sunset',mode:q.get('mode')||'light',stripes:true}))
 const errs=window.errs=[];addEventListener('error',e=>errs.push(e.message));addEventListener('unhandledrejection',e=>errs.push(String(e.reason?.stack??e.reason)))

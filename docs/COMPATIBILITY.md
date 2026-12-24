@@ -10,7 +10,9 @@ node tools/compat.mjs
 
 This looks inside your Spotify for the 39 things Signal relies on, and says which feature would miss what. It only reads. The installer runs it too: before installing, and again once Spicetify has prepared Spotify, because some of them only exist after that.
 
-It can find missing parts, not changed behavior. "Found" is not the same as "tested".
+**System > Fits this Spotify** does something similar in the running app, and Signal tells you if a part is gone after an update.
+
+Both can find missing parts, not changed behavior. "Found" is not the same as "tested".
 
 ## What has been tried
 
@@ -41,4 +43,7 @@ It can find missing parts, not changed behavior. "Found" is not the same as "tes
 - Real files from Spotify's "Extended streaming history" (made-up files in both formats work)
 - The lookups at MusicBrainz (**Places** and **Samples and origins**)
 - MIDI controllers other than a simulated one, a beat clock from real hardware, and listening ahead on a second output
+- The workspace in its own window on a second screen
+- The shorter delay on the decks with real music, only with test signals
+- Runs of many hours: the leak test has only run for minutes
 - Battery use on Macs other than an M5 Max

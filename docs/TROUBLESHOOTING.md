@@ -3,6 +3,11 @@
 | What you see | What to do |
 |---|---|
 | There is no Signal button above the library | Quit and open Spotify once more. If Spotify updated itself, run `spicetify backup apply` |
+| macOS asks about Signal Audio after every update | Its permission belongs to one exact build. With a signing certificate of your own it should carry over ([how](CONFIGURATION.md#signal-audio)) |
+| Crackling on the decks or with Effects on | **Signal path > Delay: steadiest** |
+| "Safe mode is on" | Signal didn't get going three times in a row. **System > Settings copies** goes back to earlier settings; then switch safe mode off under **Details for troubleshooting** |
+| Something stopped working after a Spotify update | **System > Fits this Spotify** names what is missing |
+| A page doesn't open since you moved its panels | Press **Put this page's tiles back as they came** on that page |
 | A page stays on "Loading" | Quit and open Spotify once more |
 | "Something went wrong" on every page | Spotify's own startup error. The page reloads itself up to twice |
 | "The music engine isn't running" | Run `./install.sh` again and restart Spotify |
