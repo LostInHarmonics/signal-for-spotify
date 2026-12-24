@@ -7,6 +7,13 @@ final class Fake: AudioSource {
     func setWanted(_ w: Bool) { log(["wanted": w]) }
     func apply(_ s: Settings) { log(["preamp": s.preamp, "enabled": s.enabled, "bypass": s.bypass ?? false]) }
     func analyze(_ a: Analysis) { log(["analysis": a.on, "fft": a.fft]) }
+    func slow(_ rate: Double, keep: Bool) { log(["slow": rate, "keep": keep]) }
+    func slowMoved(_ s: Double?) { log(["moved": s ?? -1]) }
+    func desk(_ s: DeskSettings) { log(["desk": s.on, "liveLow": s.live.low, "rate": s.rate]) }
+    func deskDo(_ j: [String: Any]) { log(["deck": j]) }
+    func studio(_ s: StudioSettings) { log(["studio": s.on, "vocals": s.vocals, "bands": s.bands.count]) }
+    func room(_ l: [Float], _ r: [Float], _ rate: Double) { log(["room": l.count, "first": l.first ?? 0, "rate": rate]) }
+    func hear(_ on: Bool) { log(["hear": on]) }
     func resetMeter() { log(["reset": true]) }
     func setWatched(_ w: Bool) { if w != seen { seen = w; log(["watched": w]) } }; private var seen: Bool?
     func setPlaying(_ p: Bool) { log(["playing": p]) }

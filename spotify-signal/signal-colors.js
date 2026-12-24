@@ -23,7 +23,7 @@
   const cache = {}
   function build(id, mode) {
     const k = id + mode; if (cache[k]) return cache[k]
-    const { bg, text, accent, warn, keep } = SCHEMES[id][mode], light = mode === 'light', tone = mix(bg, accent, .5)
+    const black = mode === 'black', { bg: own, text, accent, warn, keep: kept } = SCHEMES[id][black ? 'dark' : mode], bg = black ? '#000000' : own, keep = black ? null : kept, light = mode === 'light', tone = mix(bg, accent, .5)
     const card = light ? mix(bg, '#ffffff', .6) : mix(bg, text, .045), hi = light ? mix(bg, tone, .11) : mix(bg, text, .08), hiUp = light ? mix(bg, tone, .24) : mix(bg, text, .125), misc = light ? mix(bg, text, .32) : mix(bg, text, .26)
     const backs = [bg, card, hi, hiUp], end = light ? '#000000' : '#ffffff', hot = reach(accent, [bg, card, hi], 4.5, end)
     const t = { text, subtext: reach(mix(text, bg, .34), backs, 4.5, text), main: bg, 'main-elevated': card, highlight: hi, 'highlight-elevated': hiUp, sidebar: bg, player: bg, card, shadow: light ? mix(text, '#000000', .3) : '#000000', 'selected-row': mix(text, bg, .16), button: hot, 'button-active': mix(hot, light ? text : '#ffffff', .22), 'button-disabled': misc, 'tab-active': hiUp, notification: hiUp, 'notification-error': reach(warn, [bg, card, hi], 4.5, end), misc, warn: reach(warn, [bg, card, hi], 4.5, end), ...keep }
@@ -31,19 +31,19 @@
   }
   if (typeof document === 'undefined') { globalThis.__signalColors = { SCHEMES, build, contrast, mix, rgb }; return }   // for colors.mjs
 
-  const KEY = 'signal:colors', DEF = { scheme: 'sunset', mode: 'light', stripes: true }, root = document.documentElement
+  const KEY = 'signal:colors', DEF = { scheme: 'sunset', mode: 'light', stripes: true, look: 'glass', text: 1 }, root = document.documentElement
   let S; try { S = { ...DEF, ...JSON.parse(localStorage.getItem(KEY)) } } catch { S = { ...DEF } }
   if (!SCHEMES[S.scheme]) S.scheme = DEF.scheme
   document.getElementById('sig-colors')?.remove(); const style = document.createElement('style'); style.id = 'sig-colors'
   const now = () => build(S.scheme, S.mode)
   function apply() {
-    const { tokens, light } = now()
-    style.textContent = `html:root{${Object.entries(tokens).map(([k, v]) => `--spice-${k}:${v};--spice-rgb-${k}:${rgb(v).join(',')}`).join(';')}}`
+    const { tokens, light, raw } = now()
+    style.textContent = `html:root{${Object.entries(tokens).map(([k, v]) => `--spice-${k}:${v};--spice-rgb-${k}:${rgb(v).join(',')}`).join(';')};--sig-text:${S.text};--sig-a:${raw[0]};--sig-b:${raw[raw.length > 2 ? 2 : 1]}}`
     if (!style.isConnected) document.head.append(style)
-    root.classList.toggle('sig-light', light); window.dispatchEvent(new Event('signal:colors'))
+    root.classList.toggle('sig-light', light); root.classList.toggle('sig-black', S.mode === 'black'); root.classList.toggle('sig-plain', S.look === 'solid'); window.dispatchEvent(new Event('signal:colors'))
   }
   const api = window.__colors = {
-    list: Object.entries(SCHEMES).map(([id, p]) => ({ id, name: p.name })), state: () => ({ ...S }), repaint: () => window.dispatchEvent(new Event('signal:colors')), light: () => S.mode === 'light',
+    list: Object.entries(SCHEMES).map(([id, p]) => ({ id, name: p.name })), state: () => ({ ...S }), repaint: () => window.dispatchEvent(new Event('signal:colors')), light: () => S.mode === 'light', textSize: () => S.text,
     swatch: id => { const b = build(id, S.mode); return { bg: b.tokens.main, line: b.tokens.misc, stripes: b.raw } },
     /** Picking a scheme also switches off "accent from album art", which would paint over it. */
     set(p) { S = { ...S, ...p }; try { localStorage.setItem(KEY, JSON.stringify(S)) } catch {} if (p.scheme && window.__lab?.store?.get('tint', false)) window.__lab.tint(false); apply() },

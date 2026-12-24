@@ -8,7 +8,7 @@ usage: ./install.sh [options]
   --undo                put things back after an installation that was cut off
   --stats-name NAME     your public stats.fm name, for listening statistics
   --every-noise FOLDER  also build the Every Noise tab from two saved pages (docs/INSTALL.md)
-  --no-audio            leave out Signal Audio (no live graphs, EQ, crossfeed or pitch)
+  --no-audio            leave out Signal Audio (no live graphs, EQ, crossfeed, pitch, slower playback or DJ mixer)
   --scheme NAME         base color scheme: SunsetLight (default), Sunset or Signal
 U
 }
@@ -33,7 +33,7 @@ if [ -d "$A" ]; then w=$(defaults read "$A/Contents/Info.plist" CFBundleShortVer
 [ -z "$NOISE" ] || { [ -s "$NOISE/index.html" ] && [ -s "$NOISE/list.html" ] && good "Every Noise pages" || miss "index.html and list.html in $NOISE (see docs/INSTALL.md)"; }
 [ -z "$NAME" ] || [[ "$NAME" =~ '^[A-Za-z0-9._-]+$' ]] || miss "a stats.fm name of letters, digits, dots, dashes or underscores"
 grep -q "^\[$SCHEME\]" spotify-signal/Signal/color.ini || miss "a color scheme called $SCHEME"
-want=(dna lab ${NOISE:+everynoise}); for x in ${(f)"$(strangers $want)"}; do miss "a free place: ~/.config/spicetify/$x belongs to something else. Rename or remove it first"; done
+want=(dj dna lab ${NOISE:+everynoise}); for x in ${(f)"$(strangers $want)"}; do miss "a free place: ~/.config/spicetify/$x belongs to something else. Rename or remove it first"; done
 [ ! -f "$UNDO/ready" ] || miss "a finished state: an earlier installation was cut off. Run ./install.sh --undo first"
 [ $bad = 0 ] || { echo; echo "Nothing was changed. Fix what is missing and run this again."; exit 1; }
 [ -z "$CHECK" ] || { echo; echo "This Mac is ready. Nothing was changed."; exit 0; }

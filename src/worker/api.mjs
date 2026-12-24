@@ -16,6 +16,8 @@ import { plain } from '../core/dict.mjs'
 import { DAY, dayName } from '../core/time.mjs'
 import { migrate } from '../core/store.mjs'
 import { MIGRATIONS } from '../core/engine.mjs'
+import { SoundMap, rankBy, groupBy, compareMasters, RANKS } from '../core/sound.mjs'
+import { heat } from '../core/heat.mjs'
 import { artistOf, albumOf, songOf, genreOf } from './names.mjs'
 
 const uriId = u => /^spotify:track:(\w{22})$/.exec(u ?? '')?.[1] ?? null
@@ -222,9 +224,43 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
     knownArtists({ ids }) { const t = totalsFor(lifetime); return ids.map(id => { const i = dict().artists.bySpotify.get(id); return i === undefined ? null : t.artistPlays.get(i) ?? 0 }) },
     knownSongs({ ids }) { const f = facts(); return ids.map(id => { const i = dict().tracks.bySpotify.get(id); return i === undefined ? 0 : f.plays[i] }) },
     async djSongs({ ids }) { return djSongs(ids.map(id => dict().tracks.bySpotify.get(id)).filter(t => t !== undefined)) },
-    async arrange({ songs, options }) { const c = await ctx(), full = await djSongs(songs), like = c.genres && D.likeness(c.genres), g = new Map(); full.forEach(s => { s.genres = c.genres ? D.genresOf(c, s.artists?.[0]) : [] ; g.set(s.i, s) }); const start = options?.start != null ? g.get(options.start) : null, r = H.smartShuffle(full, { ...options, start, likeness: like, now: nowMs() }); return { songs: r.songs.map(tidy), reasons: r.reasons, stopped: r.stopped } },
-    async bridge({ from, to, songs, options }) { const full = await djSongs([...new Set([from, ...songs, to])]), at = i => full.find(s => s.i === i), r = H.harmonicPath(at(from), at(to), full.filter(s => s.i !== from && s.i !== to && s.bpm), options); return r && { songs: r.songs.map(tidy), reasons: r.reasons } },
-    async score({ songs }) { const c = await ctx(), full = await djSongs(songs), like = c.genres && D.likeness(c.genres); full.forEach(s => { s.genres = c.genres ? D.genresOf(c, s.artists?.[0]) : [] }); return full.map((s, i) => i ? H.transition(full[i - 1], s, { likeness: like, now: nowMs(), weights: { key: 3, bpm: 3, energy: 1.5, genre: 1.5, artist: 1 } }) : null) },
+    async arrange({ songs, options }) { const c = await ctx(), full = await djSongs(songs), like = c.genres && D.likeness(c.genres), g = new Map(); full.forEach(s => { s.genres = c.genres ? D.genresOf(c, s.artists?.[0]) : [] ; g.set(s.i, s) }); const start = options?.start != null ? g.get(options.start) : null, r = H.smartShuffle(full, { ...options, start, likeness: like, sound: await alike(), now: nowMs() }); return { songs: r.songs.map(tidy), reasons: r.reasons, stopped: r.stopped } },
+    async bridge({ from, to, songs, options }) { const full = await djSongs([...new Set([from, ...songs, to])]), at = i => full.find(s => s.i === i), r = H.harmonicPath(at(from), at(to), full.filter(s => s.i !== from && s.i !== to && s.bpm), { ...options, sound: await alike() }); return r && { songs: r.songs.map(tidy), reasons: r.reasons } },
+    async score({ songs }) { const c = await ctx(), full = await djSongs(songs), like = c.genres && D.likeness(c.genres); full.forEach(s => { s.genres = c.genres ? D.genresOf(c, s.artists?.[0]) : [] }); const sound = await alike(); return full.map((s, i) => i ? H.transition(full[i - 1], s, { likeness: like, sound, now: nowMs(), weights: { key: 3, bpm: 3, energy: 1.5, genre: 1.5, timbre: 1.5, rhythm: 1, artist: 1 } }) : null) },
+
+    // ---------- how songs sound (core/sound.mjs). Kept per song: the numbers, or null when Spotify has no analysis for it
+    async putSound({ found }) { await e.store.batch(found.map(([id, v]) => ({ store: 'derived', key: 'snd:' + id, value: v }))); if (soundCache) { for (const [id, v] of found) soundCache.all.set(id, v); soundCache.map = null } return found.length },
+    /** Songs not analysed yet, most played or newest liked first. */
+    async soundTodo({ source = 'top', limit = 1000 } = {}) {
+      const { all } = await sounds(), list = source === 'liked' ? (await e.store.get('user', 'liked'))?.songs.map(x => x.tr) ?? [] : topOf(totalsFor(lifetime).tracks, rows().length).map(x => x[0]), ids = []; let done = 0, unlinked = 0
+      for (const t of list) { if (ids.length + done >= limit) break; const id = rows()[t].s?.[0]; if (!id) { unlinked++; continue } all.has(id) ? done++ : ids.push(id) } return { ids, done, unlinked, of: list.length }
+    },
+    async soundStatus() { const { all } = await sounds(); let known = 0; for (const v of all.values()) if (v) known++; return { known, none: all.size - known } },
+    async similar({ id, name = null, artists = [], limit = 40, weights, others = false }) {
+      const m = await soundMap(); need(m.size >= 30, 'few_sounds', 'Analyse some songs first'); // the playing song can be a release that isn't in the history, so its artists are given too
+      const mine = trackOf(id), who = new Set([...(mine === undefined ? [] : rows()[mine].ar ?? []), ...artists.map(a => dict().artists.bySpotify.get(a)).filter(a => a !== undefined)]), title = name && L.readTitle(name).core, group = facts(), r = m.near(id, { limit: limit * 2 + 10, weights, skip: x => { const t = rows()[trackOf(x)], same = t?.ar?.some(a => who.has(a)); return !!same && (others || !!title && !!t.n && L.readTitle(t.n).core === title) } }); need(r, 'no_sound', 'This song hasn’t been analysed yet')
+      const seen = new Set(mine === undefined ? [] : [sameAs().of[mine]]), out = []; for (const x of r) { const t = trackOf(x.id); if (t === undefined) continue; const g = sameAs().of[t]; if (seen.has(g)) continue; seen.add(g); out.push({ ...song(t), score: x.score, parts: x.parts, plays: group.plays[t] }); if (out.length >= limit) break } return { songs: out, from: m.size }
+    },
+    /** How alike one song is to others: { id: { timbre, rhythm, harmony, dynamics } }, only for analysed songs. */
+    async soundsLike({ id, ids }) { const m = await soundMap(), out = {}; for (const x of ids) { const c = m.compare(id, x); if (c) out[x] = c } return out },
+    /** One song's numbers, and for each the share of analysed songs that have less. */
+    async soundOf({ id }) { const { all } = await sounds(), d = all.get(id); if (d === undefined) return null; if (!d) return { none: true }; const l = [...all.values()].filter(Boolean), place = Object.fromEntries(Object.keys(RANKS).map(k => { const v = l.filter(x => x[k] != null); return [k, d[k] == null || v.length < 20 ? null : v.filter(x => x[k] < d[k]).length / v.length] })); return { ...d, place, of: l.length } },
+    async soundRank({ by = 'range', top = true, limit = 100, group = null, least = 4 }) {
+      const { all } = await sounds(), l = [...all].filter(x => x[1] && trackOf(x[0]) !== undefined); if (!group) { const r = rankBy(l, by, { top, limit }), f = facts(); return { ...r, rows: r.rows.map(x => { const t = trackOf(x.id); return { ...song(t), id: x.id, value: x.value, plays: f.plays[t] } }) } }
+      const g = groupBy(l, id => { const r = rows()[trackOf(id)]; return group === 'artist' ? r.ar?.[0] : group === 'album' ? r.al : +(album(r.al)?.rd ? new Date(album(r.al).rd).getFullYear() : NaN) || null }, by, { least }); if (group === 'year') return { rows: g.sort((a, b) => a.g - b.g), known: l.length }
+      return { rows: (top ? g : g.reverse()).slice(0, limit).map(({ g: i, n: songs, ...x }) => ({ ...(group === 'artist' ? artist(i) : album(i)), ...x, songs })), known: l.length }
+    },
+    /** The same song on different releases, where their masters really differ. */
+    async masters({ limit = 60 } = {}) {
+      const { all } = await sounds(), by = new Map(), f = facts(); for (const [id, d] of all) { const t = trackOf(id); if (!d || t === undefined || !rows()[t].n) continue; const g = sameAs().of[t]; if (!by.has(g)) by.set(g, []); by.get(g).push([t, id, d]) }
+      const out = []; for (const l of by.values()) { if (l.length < 2) continue; l.sort((a, b) => f.plays[b[0]] - f.plays[a[0]]); const [a, ...rest] = l; for (const b of rest) { if (Math.abs(a[2].len - b[2].len) > 12) continue; const diff = compareMasters(a[2], b[2]); if (diff.length) out.push({ a: { ...song(a[0]), id: a[1], ...pickDyn(a[2]) }, b: { ...song(b[0]), id: b[1], ...pickDyn(b[2]) }, diff, size: Math.abs((a[2].loud ?? 0) - (b[2].loud ?? 0)) + Math.abs(a[2].range - b[2].range) }) } } return out.sort((x, y) => y.size - x.size).slice(0, limit)
+    },
+    async scatter({ x = 'loud', y = 'range', limit = 3000 } = {}) { const { all } = await sounds(), f = facts(); return [...all].filter(([id, d]) => d && d[x] != null && d[y] != null && trackOf(id) !== undefined).map(([id, d]) => { const t = trackOf(id), s = song(t); return { id, n: s.n, a: s.a, x: d[x], y: d[y], plays: f.plays[t] } }).sort((p, q) => q.plays - p.plays).slice(0, limit) },
+    // instruments heard while songs played: { label: [sum of confidence, readings] }, added up over every time
+    async putInstruments({ id, heard, readings }) { const old = (await e.store.get('derived', 'ins:' + id)) ?? { n: 0, sum: {} }, sum = { ...old.sum }; for (const [k, v] of Object.entries(heard)) sum[k] = (sum[k] ?? 0) + v; const v = { n: old.n + readings, sum }; await e.store.batch([{ store: 'derived', key: 'ins:' + id, value: v }]); return v },
+    async instruments({ id }) { return (await e.store.get('derived', 'ins:' + id)) ?? null },
+    async instrumentTotals() { const out = new Map(); let songs = 0; for (const [k, v] of await e.store.entries('derived', 'ins:')) { if (v.n < 8) continue; songs++; const t = trackOf(k.slice(4)); for (const [name, sum] of Object.entries(v.sum)) { const c = sum / v.n; if (c < 0.25) continue; const o = out.get(name) ?? { name, songs: 0, list: [] }; o.songs++; if (t !== undefined) o.list.push({ ...song(t), share: c }); out.set(name, o) } } return { songs, list: [...out.values()].map(o => ({ ...o, list: o.list.sort((a, b) => b.share - a.share).slice(0, 30) })).sort((a, b) => b.songs - a.songs) } },
+    heat({ scale = 'habit', day = null, period: p = lifetime }) { const s = span(p), last = e.table.n ? e.clock.day(e.table.end[e.table.n - 1]) : 0; return e.cached(`heat|${scale}|${day}|${key(p)}`, () => heat({ table: e.table, clock: e.clock }, scale, day ?? new Date(last * DAY).toISOString().slice(0, 10), scale === 'habit' ? { from: Number.isFinite(s.from) ? e.clock.day(s.from) : -Infinity, to: Number.isFinite(s.to) ? e.clock.day(s.to - 1) + 1 : Infinity } : {})) },
 
     // ---------- Discover
     async discover({ mode, options = {} }) {
@@ -264,12 +300,18 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
       return { rev: e.rev, plays: e.table.n, songs: rows().length, artists: dict().artists.rows.length, albums: dict().albums.rows.length, schema: await e.store.get('meta', 'schema'), cache: e.cache.stats(), timing, network: { ...e.client.stats }, jobs: (await e.jobs.list()).slice(0, 12).map(({ params, cursor, ...j }) => j), genres: g ? { scanned: g.scanned, total: g.size.length } : null, stores: Object.fromEntries(await Promise.all(['meta', 'dict', 'events', 'jobs', 'derived', 'genres', 'user', 'backup'].map(async s => [s, (await e.store.keys(s)).length]))) }
     },
     async integrity() { const ev = (await e.store.entries('events')).reduce((s, x) => s + x[1].n, 0), so = (await e.store.entries('dict', 'tracks:')).reduce((s, x) => s + x[1].length, 0); return checkIntegrity(e, { plays: ev, songs: so }) },
-    async clearCaches() { await e.store.batch([{ store: 'derived', clear: true }, { store: 'genres', key: 'index', del: true }]); e.genreIndex = null; audioCache = null; e.commit(); return true },
+    async clearCaches() { await e.store.batch([{ store: 'derived', clear: true }, { store: 'genres', key: 'index', del: true }]); e.genreIndex = null; audioCache = null; soundCache = null; e.commit(); return true },
     metrics: () => METRICS,
   }
 
   // ---------- helpers
-  let audioCache = null
+  let audioCache = null, soundCache = null
+  const trackOf = id => dict().tracks.bySpotify.get(id), sameAs = () => e.once('sameAs', () => L.songGroups(rows().map(r => ({ n: r.n, artist: dict().artists.rows[r.ar?.[0]]?.n }))))
+  const sounds = async () => soundCache ??= { all: new Map((await e.store.entries('derived', 'snd:')).map(([k, v]) => [k.slice(4), v])), map: null }
+  const soundMap = async () => { const c = await sounds(); return c.map ??= e.time('soundMap', () => new SoundMap([...c.all].filter(x => x[1]))) }
+  /** For the DJ scores: null until enough songs are analysed to say what "alike" means. */
+  const alike = async () => { const m = await soundMap(); return m.size < 30 ? null : (a, b) => a.id && b.id ? m.compare(a.id, b.id) : null }
+  const pickDyn = ({ loud, range, full, punch }) => ({ loud, range, full, punch })
   const audio = async () => audioCache ??= new Map((await e.store.entries('derived', 'audio:')).map(([k, v]) => [k.slice(6), v]))
   async function djSongs(list) { const f = facts(), a = await audio(), usual = Math.max(1, ...list.map(t => f.spread[t])); return list.map(t => { const r = rows()[t], x = a.get(r.s?.[0]); return { ...song(t), artists: r.ar ?? [], key: x?.key ?? null, mode: x?.mode ?? null, bpm: x?.bpm ?? null, energy: x?.energy ?? null, dance: x?.dance ?? null, valence: x?.valence ?? null, code: H.camelot(x?.key, x?.mode)?.code ?? null, plays: f.plays[t], lastPlayed: f.plays[t] ? f.last[t] : null, usual: f.spread[t] / usual, checked: x !== undefined } }) }
   const tidy = ({ genres, usual, ...s }) => s

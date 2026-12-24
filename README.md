@@ -12,25 +12,33 @@ Statistics, maps, lyrics and sound tools for the Spotify desktop app on macOS, b
 
 | Part | What it does |
 |---|---|
-| **Look and layout** | Eleven color schemes, each light and dark. Move the tab icons, trim the library, and hide parts of Spotify you don't use |
+| **Look and layout** | Glass panels lit by the album's colors, or solid ones. Eleven color schemes, each light, dark or true black. Larger text, movable tab icons, a trimmed library |
 | **Lyrics** | A full page and a sidebar version that follow the words, with album-colored backdrop, full screen and per-song timing |
 | **Waveform and loops** | The progress bar shows the song's loudness. Loop any section, and jump anywhere with Cmd + J |
-| **Lab** | Live spectrum, spectrogram, stereo picture, loudness (LUFS), true peak, parametric EQ, crossfeed, pitch, a profile for each output device, and a status page that says what works on your Mac |
-| **Music DNA** | 28 statistics for any period, past days rebuilt from your plays, automatic eras, a graph explorer, DJ sets, discovery and library checks |
+| **Slower songs** | A speed button beside the play controls, 0.5× to 1×, with or without the original pitch |
+| **DJ tab** | Two decks with loops, effects, cue pads and beat-matched mixes. The leaving song carries on as a loop, because Spotify plays one song at a time |
+| **Studio** | Slowed + reverb, vocals, drums, bass and instruments apart, tape, stereo width, a 31-band equalizer, room correction, remembered per song or artist |
+| **Lab** | Live spectrum, spectrogram, stereo picture, loudness (LUFS), true peak, parametric EQ, headphone corrections, crossfeed, pitch, a profile for each output device, and a status page that says what works on your Mac |
+| **Music DNA** | 28 statistics for any period, heatmaps from years down to minutes, past days rebuilt from your plays, automatic eras, a graph explorer, songs that sound alike, dynamics and mastering, DJ sets, discovery and library checks |
 | **Every Noise tab** | A map of over 6,000 genres with your own coverage on it (you add the genre data yourself) |
 
 ## See it
 
-[![The graph explorer. Click to watch the 28-second video](docs/images/explorer-dark.png)](docs/images/demo.mp4)
+[![The graph explorer. Click to watch the 32-second video](docs/images/explorer-dark.png)](docs/images/demo.mp4)
 
-**[Watch the 28-second video](docs/images/demo.mp4)** (no sound)
+**[Watch the 32-second video](docs/images/demo.mp4)** (no sound)
+
+| DJ tab | Studio |
+|---|---|
+| ![Two decks with loops, cue pads and effects, dark](docs/images/dj-decks-dark.png) | ![Slowed + reverb, stems, tape and stereo, dark](docs/images/studio-dark.png) |
+| ![The DJ tab, light](docs/images/dj-decks-light.png) | ![Songs that sound alike, rhythm and dynamic range](docs/images/acoustics-dark.png) |
 
 | Music DNA | Every Noise |
 |---|---|
 | ![Music DNA statistics, dark](docs/images/music-dna-dark.png) | ![The genre map glowing where the listener spends time, dark](docs/images/every-noise-dark.png) |
 | ![Music DNA statistics, light](docs/images/music-dna-light.png) | ![The genre map, light](docs/images/every-noise-light.png) |
 
-| DJ | Explorer |
+| DJ sets | Explorer |
 |---|---|
 | ![A set ordered by key, tempo and energy, dark](docs/images/dj-dark.png) | ![Listening time as a mountain landscape](docs/images/explorer-terrain-dark.png) |
 | ![The DJ page, light](docs/images/dj-light.png) | ![The graph explorer, light](docs/images/explorer-light.png) |
@@ -38,6 +46,7 @@ Statistics, maps, lyrics and sound tools for the Spotify desktop app on macOS, b
 | Genres over time | Lab |
 |---|---|
 | ![A river of genres over four years](docs/images/explorer-river-dark.png) | ![Live spectrum, stereo picture and loudness](docs/images/lab-sound.png) |
+| ![A month of listening, hour by hour](docs/images/when-you-listen.png) | |
 
 These are the real pages, shown outside Spotify with made-up data: every artist, song, genre, cover and lyric is invented, and the sound is a test signal. More in the [feature overview](docs/FEATURES.md).
 
@@ -65,7 +74,7 @@ Leave out `--stats-name` if you don't use stats.fm. If anything fails on the way
 
 ## Your privacy
 
-There are no accounts, analytics or servers. Signal talks to Spotify as its own app does, to stats.fm for the public profile you name, and to MusicBrainz only if you agree to an artist lookup. Signal Audio measures sound and records nothing. Details in [SECURITY.md](SECURITY.md).
+There are no accounts, analytics or servers. Signal talks to Spotify as its own app does, to stats.fm for the public profile you name, to MusicBrainz only if you agree to an artist lookup, and to GitHub only when you search for headphone corrections. Signal Audio works on the sound as it plays. For slower songs and the DJ tab it keeps up to a minute in memory; it never saves any. Details in [SECURITY.md](SECURITY.md).
 
 ## Documentation
 

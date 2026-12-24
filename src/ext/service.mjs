@@ -1,6 +1,7 @@
 import { createState } from './state.mjs'
 import { createRpc } from './rpc.mjs'
 import { createSpotify } from './spotify.mjs'
+import { createScan } from './scan.mjs'
 import { Ring, redact, findProblems, DIAG_VERSION } from '../core/diag.mjs'
 
 /**
@@ -23,7 +24,7 @@ export async function startService() {
   let url = null
   const rpc = createRpc({ spawn: () => { url ??= URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })); return new Worker(url, { name: 'signal-engine' }) }, onEvent: tell })
   const call = async (method, params, options) => { try { return await rpc.call(method, params, options) } catch (e) { if (e?.code !== 'cancelled') note('engine.' + method, e); throw e } }
-  const spotify = createSpotify(P)
+  const spotify = createSpotify(P), scan = createScan({ analysis: spotify.analysis, call, tell: s => tell('scan', s) })
 
   /** The genre map lives in the Every Noise tab's script. Read it once per version and hand it to the engine. */
   async function shareGenres() {
@@ -64,6 +65,6 @@ export async function startService() {
 
   const onError = e => { const f = e.filename ?? e.reason?.stack ?? ''; if (/signal|lab|dna|everynoise/i.test(f)) note('window', e.error ?? e.reason ?? e.message) }
   addEventListener('error', onError); addEventListener('unhandledrejection', onError)
-  window.__sig = { version: VERSION, state, call, on, spotify, topUp, prepare, hold: rpc.hold, shareGenres, diagnostics, note, errors, user, worker: rpc.info, restart: rpc.close, stop() { clearTimeout(due); for (const t of timers) clearTimeout(t); rpc.close(); if (url) URL.revokeObjectURL(url); removeEventListener('signal:diagnostics', share); removeEventListener('error', onError); removeEventListener('unhandledrejection', onError); listeners.clear() } }
+  window.__sig = { version: VERSION, state, call, on, spotify, scan, topUp, prepare, hold: rpc.hold, shareGenres, diagnostics, note, errors, user, worker: rpc.info, restart: rpc.close, stop() { clearTimeout(due); for (const t of timers) clearTimeout(t); rpc.close(); if (url) URL.revokeObjectURL(url); removeEventListener('signal:diagnostics', share); removeEventListener('error', onError); removeEventListener('unhandledrejection', onError); listeners.clear() } }
   dispatchEvent(new Event('signal:engine'))
 }

@@ -1,0 +1,44 @@
+import Foundation
+var bad = 0; func check(_ n: String, _ ok: Bool, _ note: String = "") { if !ok { bad += 1 }; print(ok ? "PASS" : "FAIL", n, note) }
+let fs = 48000.0, a = UnsafeMutablePointer<Float>.allocate(capacity: 8192), b = UnsafeMutablePointer<Float>.allocate(capacity: 8192)
+func rms(_ x: ArraySlice<Float>) -> Double { 20 * log10(max(1e-9, sqrt(x.reduce(0) { $0 + Double($1) * Double($1) } / Double(max(1, x.count))))) }
+/// Plays `f` through the mixer from sample `t`, returns what comes out.
+func go(_ d: Desk, _ t: inout Int, _ sec: Double, flowing: Bool = true, _ f: (Double) -> Double) -> [Float] { var o: [Float] = []; for _ in 0..<Int(sec * fs / 1024) { for i in 0..<1024 { a[i] = Float(f(Double(t) / fs)); b[i] = a[i]; t += 1 }; d.run(a, b, 1024, flowing: flowing); for i in 0..<1024 { o.append(a[i]) } }; return o }
+func tone(_ hz: Double, _ g: Double = 0.25) -> (Double) -> Double { { g * sin(2 * .pi * hz * $0) } }
+func hz(_ x: ArraySlice<Float>) -> Double { let y = Array(x); var c = 0; for i in 1..<y.count where y[i - 1] < 0 && y[i] >= 0 { c += 1 }; return Double(c) * fs / Double(y.count) }
+func on(_ f: (inout DeskSettings) -> Void = { _ in }) -> DeskSettings { var s = DeskSettings(); s.on = true; f(&s); return s }
+do { let d = Desk(fs); d.apply(on()); var t = 0; let y = go(d, &t, 2, tone(440)); let worst = y.indices.map { abs(Double(y[$0]) - 0.25 * sin(2 * .pi * 440 * Double($0) / fs)) }.max()!; check("neutral mixer changes nothing", worst < 1e-6, String(format: "%.7f", worst)) }
+for (n, f, k) in [("bass off", 50.0, { (s: inout DeskSettings) in s.live.low = -40 }), ("treble off", 12000, { $0.live.high = -40 }), ("low-pass filter", 6000, { $0.live.filter = -0.8 }), ("high-pass filter", 80, { $0.live.filter = 0.8 }), ("channel closed", 440, { $0.live.open = false })] as [(String, Double, (inout DeskSettings) -> Void)] {
+    let d = Desk(fs); d.apply(on(k)); var t = 0; let y = go(d, &t, 2, tone(f)); check(n, rms(y[48000...]) < -38, String(format: "%.0f dB", rms(y[48000...]))) }
+do { // Loop two beats of a pulse at 120 BPM while another song plays
+    let d = Desk(fs); d.apply(on()); var t = 0; let pulse = { (s: Double) -> Double in let p = s.truncatingRemainder(dividingBy: 0.5); return 0.3 * sin(2 * .pi * 200 * p) * exp(-p * 20) }
+    _ = go(d, &t, 6, pulse); check("a loop longer than what was heard is refused", !d.grab(30, ago: 0)); check("a loop is taken", d.grab(1, ago: 0))
+    d.apply(on { $0.live.open = false }); let y = go(d, &t, 8, tone(3000)); var starts: [Int] = [], quiet = 0; for i in 1..<y.count { if abs(y[i]) < 0.004 { quiet += 1 } else { if quiet > 4000 { starts.append(i) }; quiet = 0 } }
+    let gaps = zip(starts.dropFirst(), starts).map { Double($0 - $1) / fs }; check("  keeps perfect time", gaps.count > 10 && gaps.allSatisfy { abs($0 - 0.5) < 0.004 }, "\(gaps.count) beats, \(gaps.min() ?? 0) to \(gaps.max() ?? 0) s"); check("  starts without a gap", (starts.first ?? 99999) < Int(0.55 * fs), "\(Double(starts.first ?? 0) / fs) s")
+    d.apply(on { $0.live.open = false; $0.rate = 1.25 }); let z = go(d, &t, 8, tone(3000)); starts = []; quiet = 0; for i in 48000..<z.count { if abs(z[i]) < 0.004 { quiet += 1 } else { if quiet > 4000 { starts.append(i) }; quiet = 0 } }
+    let g2 = zip(starts.dropFirst(), starts).map { Double($0 - $1) / fs }, mean = g2.reduce(0, +) / Double(max(1, g2.count)); check("  25% faster is 0.4 s a beat", abs(mean - 0.4) < 0.002, String(format: "%.4f s", mean))
+    d.drop(); d.apply(on()); let w = go(d, &t, 2, tone(440)); check("stopping the loop leaves the live song", abs(hz(w[48000...]) - 440) < 2 && !(d.report["looping"] as! Bool)) }
+do { // The seam of a steady tone whose loop length doesn't fit: no jump may be heard
+    let d = Desk(fs); d.apply(on()); var t = 0; _ = go(d, &t, 3, tone(441)); _ = d.grab(0.5, ago: 0); d.apply(on { $0.live.open = false }); let y = go(d, &t, 3, tone(441)); let s = y[24000...]; var jump: Float = 0; for i in s.indices.dropFirst() { jump = max(jump, abs(y[i] - y[i - 1])) }; check("the seam doesn't click", jump < 0.03, "\(jump)") }
+do { let d = Desk(fs); d.apply(on()); var t = 0; let loud = tone(100, 0.95); _ = go(d, &t, 3, loud); _ = d.grab(1, ago: 0); let y = go(d, &t, 3, loud); check("two loud songs together never go over full scale", y.allSatisfy { abs($0) <= 0.981 }, "\(y.map { abs($0) }.max()!)") }
+func fx(_ f: @escaping (inout FxSettings) -> Void) -> DeskSettings { on { f(&$0.liveFx) } }
+for (n, s) in [("echo", fx { $0.echo = 1; $0.beat = 0.5; $0.echoBeats = 0.5 }), ("reverb", fx { $0.reverb = 1 })] { let d = Desk(fs); d.apply(s); var t = 0; _ = go(d, &t, 1.5, tone(440, 0.1)); d.apply(on()); _ = go(d, &t, 0.12) { _ in 0 }; let y = go(d, &t, 0.4) { _ in 0 }, z = go(d, &t, 12) { _ in 0 }; check("\(n) rings out and ends", rms(y[...]) > -50 && rms(z.suffix(24000)) < -80, String(format: "%.0f then %.0f dB", rms(y[...]), rms(z.suffix(24000)))) }
+do { let d = Desk(fs); d.apply(fx { $0.gate = 1; $0.beat = 0.5; $0.gateBeats = 0.5 }); d.align(0); var t = 0; let y = go(d, &t, 3, tone(1000)); func at(_ s: Double) -> Double { let i = Int(s * fs); return rms(y[i..<(i + 1200)]) }; check("gate opens on the beat and closes after half a step", at(2.02) > -17 && at(2.18) < -45 && at(2.27) > -17, String(format: "%.0f, %.0f, %.0f dB", at(2.02), at(2.18), at(2.27))) }
+do { let d = Desk(fs); d.apply(fx { $0.flanger = 1 }); var t = 0; let y = go(d, &t, 6, tone(2000)); let p = stride(from: 48000, to: y.count - 4800, by: 4800).map { rms(y[$0..<($0 + 4800)]) }; check("flanger moves and never adds more than 3 dB", p.max()! - p.min()! > 3 && p.max()! < -15.05 + 3, String(format: "%.0f to %.0f dB", p.min()!, p.max()!)) }
+do { let d = Desk(fs); d.apply(on()); var t = 0; _ = go(d, &t, 3, tone(440)); d.grab(1, ago: 0); d.apply(on { $0.live.open = false; $0.shift = 2 }); let y = go(d, &t, 4, tone(3000)); check("the loop can be shifted 2 semitones", abs(hz(y[96000..<144000]) - 440 * pow(2, 2 / 12.0)) < 3, String(format: "%.1f Hz", hz(y[96000..<144000]))) }
+/// Something like a real song: kick, clap, hats, a bass line, a pad and a voice-like tone, all going on over the drums.
+func band(_ seed: Int) -> (Double) -> Double {
+    var g = UInt64(seed) &* 0x9E3779B97F4A7C15 | 1; func rnd() -> Double { g ^= g << 13; g ^= g >> 7; g ^= g << 17; return Double(g % 10000) / 5000 - 1 }
+    let hiss = (0..<9600).map { _ in rnd() }, low = [55.0, 41.2, 61.7, 49][seed % 4], notes = [1.0, 1.19, 1.5, 1.33], kick = 45.0 + Double(seed % 3) * 8
+    return { s in let b = s / 0.5, k = b - floor(b), beat = Int(floor(b)), p = k * 0.5, h8 = (b * 2 - floor(b * 2)) * 0.25; let n = hiss[abs(Int(s * fs)) % 9600]
+        return 0.35 * sin(2 * .pi * (kick * p + 3 * (1 - exp(-p * 40)))) * exp(-p * 14) + (beat % 2 == 1 ? 0.16 * n * exp(-p * 22) : 0) + 0.06 * n * exp(-h8 * 60) + 0.2 * sin(2 * .pi * low * notes[((beat / 2) % 4 + 4) % 4] * s) + 0.07 * sin(2 * .pi * 330 * s) + 0.06 * sin(2 * .pi * (500 + 60 * sin(s * 3)) * s) }
+}
+for (late, one, two) in [(0.0, 1, 2), (0.03, 3, 4), (-0.045, 5, 2)] { // two different songs, the live one shifted: the comparison must find it
+    let d = Desk(fs); d.apply(on()); var t = 0; let a1 = band(one), b1 = band(two)
+    _ = go(d, &t, 4.096, a1); let end = Double(t) / fs; d.grab(2, ago: 0); _ = go(d, &t, 6) { b1($0 - end + 2.096 + late) }; let c = d.compare()
+    check("drums \(Int(late * 1000)) ms apart are measured through a full band", c != nil && abs(c!.ahead - late) < 0.006 && c!.sure > 0.35, c.map { String(format: "%.1f ms, sure %.2f", $0.ahead * 1000, $0.sure) } ?? "nothing") }
+do { let d = Desk(fs); d.apply(on()); var t = 0; let a1 = band(1); _ = go(d, &t, 4.096, a1); d.grab(2, ago: 0); let end = Double(t) / fs; _ = go(d, &t, 6) { s in let b = band0(s - end); return b }; let c = d.compare(); check("a song without drums gives no answer to trust", (c?.sure ?? 0) < 0.2, String(format: "sure %.2f", c?.sure ?? 0)) }
+func band0(_ s: Double) -> Double { 0.2 * sin(2 * .pi * 55 * s) + 0.1 * sin(2 * .pi * 330 * s) * (0.6 + 0.4 * sin(s * 1.7)) + 0.08 * sin(2 * .pi * (500 + 60 * sin(s * 3)) * s) }
+do { let d = Desk(fs); d.apply(on()); var t = 0; _ = go(d, &t, 3, tone(440)); let h = d.report["heard"] as! Double; _ = go(d, &t, 2, flowing: false) { _ in 0 }; check("a pause is not kept for loops", d.report["heard"] as! Double == h)
+    let s = Date(); _ = go(d, &t, 60, tone(440)); d.grab(20, ago: 0); let q = Date(); _ = go(d, &t, 0.03, tone(440)); let long = Date().timeIntervalSince(q); _ = s; check("taking a 20 s loop fits in one buffer", long < 0.02, String(format: "%.1f ms", long * 1000)); let u = Date(); _ = go(d, &t, 60, tone(440)); print(String(format: "INFO the mixer with a loop uses %.1f%% of one core", Date().timeIntervalSince(u) / 60 * 100)) }
+print(bad == 0 ? "ALL PASS" : "\(bad) FAILED"); exit(bad == 0 ? 0 : 1)

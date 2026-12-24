@@ -6,11 +6,12 @@ import { dataPage } from './data.mjs'
 import { explorerPage } from './explorer.mjs'
 import { genresPage } from './genres.mjs'
 import { djPage } from './dj.mjs'
+import { soundPage } from './sound.mjs'
 import { libraryPage } from './library.mjs'
 import { discoverPage } from './discover.mjs'
 import { consolePage } from './console.mjs'
 
-const PAGES = [['dna', 'Musical DNA', dnaPage], ['memory', 'Memory', memoryPage], ['explorer', 'Explorer', explorerPage], ['genres', 'Genres', genresPage], ['discover', 'Discover', discoverPage], ['dj', 'DJ', djPage], ['library', 'Library', libraryPage], ['data', 'Data', dataPage, true], ['console', 'Console', consolePage, true]]
+const PAGES = [['dna', 'Musical DNA', dnaPage], ['memory', 'Memory', memoryPage], ['explorer', 'Explorer', explorerPage], ['genres', 'Genres', genresPage], ['sound', 'Acoustics', soundPage], ['discover', 'Discover', discoverPage], ['dj', 'DJ', djPage], ['library', 'Library', libraryPage], ['data', 'Data', dataPage, true], ['console', 'Console', consolePage, true]]
 
 function mount(root) {
   let page = null, status = null, gone = false
@@ -28,7 +29,7 @@ function mount(root) {
     } catch (e) { window.__sig.note('page.' + p[0], e); if (!gone) body.replaceChildren(failed(e, () => go(id, args))) }
   }
   root.replaceChildren(tabs, body)
-  const main = root.closest('.Root__main-view') ?? root.parentElement, size = () => { root.style.height = main.clientHeight + 'px' }, ro = new ResizeObserver(size); ro.observe(main); size()
+  const main = root.closest('.Root__main-view') ?? root.parentElement, size = () => { root.style.height = `calc(${main.clientHeight}px / var(--sig-text, 1))` }, ro = new ResizeObserver(size); ro.observe(main); size()
   const calm = () => { root.classList.toggle('is-calm', S()?.get('calm')); root.classList.toggle('is-compact', S()?.get('compact')) }, begin = () => { hold(); calm(); off.push(S().on('calm', calm), S().on('compact', calm)); const a = window.__dnaGo; window.__dnaGo = null; go(a?.page ?? S().get('page'), a?.args) }, off = []
   // The engine stays awake only while this tab can be seen.
   const hold = () => window.__sig?.hold(!document.hidden && !gone); document.addEventListener('visibilitychange', hold)

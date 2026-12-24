@@ -6,7 +6,7 @@ import { csv } from '../core/report.mjs'
 
 const key = x => x.code ? `${x.code}` : '–'
 export function djPage(root, { state, go }) {
-  let set = state.get('setlist') ?? [], reasons = [], pool = [], abort = null, opts = { weights: { ...WEIGHTS }, length: 30, artistGap: 3, maxPerArtist: 3, curve: 'level', halves: true, chance: 0.25, source: 'top', ...state.get('dj') }
+  let set = state.get('setlist') ?? [], reasons = [], pool = [], abort = null, opts = { weights: { ...WEIGHTS }, length: 30, artistGap: 3, maxPerArtist: 3, curve: 'level', halves: true, chance: 0.25, source: 'top', ...state.get('dj') }; opts.weights = { ...WEIGHTS, ...opts.weights }
   const saveO = p => { opts = { ...opts, ...p }; state.set('dj', opts) }, keep = l => { set = l; state.set('setlist', l.map(({ i, id, n, a, im, d, bpm, code, key: k, mode, energy, artists }) => ({ i, id, n, a, im, d, bpm, code, key: k, mode, energy, artists }))); board.rebuild(['list', 'flow']) }
   /** Tempo and key for songs that don't have them yet. Slow the first time, remembered afterwards. */
   async function analyse(list, tell) { const todo = list.filter(x => !x.checked && x.id); if (!todo.length) return; abort = new AbortController(); let n = 0, found = []; const flush = async () => { const f = found; found = []; if (f.length) await call('putAudio', { found: f }) }; try { await sig().spotify.audio(todo.map(x => x.id), { signal: abort.signal, found: (id, v) => { found.push([id, v]); tell(++n, todo.length); if (found.length >= 60) flush() } }) } finally { await flush(); abort = null } }
@@ -42,7 +42,7 @@ const zero = () => Object.fromEntries(Object.keys(WEIGHTS).map(k => [k, 0]))
 
 /** Cue points for the song that is playing, and loops that start and end on a beat. Beats come from Spotify's own analysis. */
 function cues(body) {
-  const P = Spicetify.Platform.PlayerAPI, pos = () => { const s = P._state ?? {}; return ((+s.positionAsOfTimestamp || 0) + (s.isPaused ? 0 : Date.now() - +s.timestamp)) / 1000 }; let uri = null, info = null, timer = 0, loop = null
+  const P = Spicetify.Platform.PlayerAPI, pos = () => { const slow = window.__lab?.heard?.(), s = P._state ?? {}; return (slow ?? ((+s.positionAsOfTimestamp || 0) + (s.isPaused ? 0 : Date.now() - +s.timestamp))) / 1000 }; let uri = null, info = null, timer = 0, loop = null
   const box = h('div'), seek = t => P.seekTo(Math.round(t * 1000))
   async function read() {
     const x = sig().spotify.now(); uri = x?.uri ?? null; info = null; loop = null; if (!/^spotify:track:/.test(uri ?? '')) { put(box, note('Play a song to set cue points.')); return } const id = uri.split(':')[2]; put(box, note('Reading the beats…'))
@@ -50,7 +50,7 @@ function cues(body) {
   }
   const save = l => { info.cues = l.sort((a, b) => a.t - b.t); call('setUser', { key: 'cue:' + info.id, value: l.length ? l : null }); draw() }, snap = t => { const i = nearestBeat(info.beats, t); return i === null ? t : info.beats[i] }
   function draw() { put(box, h('b', {}, info.name), note(info.bpm ? `${num(info.bpm, 1)} BPM, ${num(info.bars.length, 0)} bars, ${num(info.sections.length, 0)} sections. A 16-bar phrase lasts ${num(phraseSeconds(info.bpm), 1)} s.` : 'Spotify has no beat analysis for this song, so cues can’t snap to beats and loops are off.'), row(button('Set cue here', async () => { const t = snap(pos()), r = await promptBox('Cue point', [{ label: 'Name', value: `Cue ${info.cues.length + 1}` }]); if (r) save([...info.cues, { t, n: r[0] || 'Cue' }]) }), ...[4, 8, 16, 32].map(n => button(`Loop ${n}`, () => { loop = beatLoop(info.beats, pos(), n); if (!loop) return toast('Not enough beats left for that loop'); watch(); draw() }, { title: `Loop ${n} beats from here`, disabled: !info.beats.length })), loop && button('End loop', () => { loop = null; draw() }, { cls: '.is-main' })), loop && note(`Looping ${lasts(loop[0] * 1000)} to ${lasts(loop[1] * 1000)}. Spotify needs a moment to jump, so loops aren’t perfectly tight.`), info.cues.length ? h('div.dna-ranked', {}, info.cues.map(c => h('div.dna-line', {}, button(`${lasts(c.t * 1000)}  ${c.n}`, () => seek(c.t)), button('Delete', () => save(info.cues.filter(x => x !== c)), { cls: '.is-quiet' })))) : null, info.sections.length ? h('p.dna-chips', {}, info.sections.map(q => h('button', { type: 'button', title: 'Jump to this section', onclick: () => seek(q.start) }, lasts(q.start * 1000)))) : null) }
-  const watch = () => { clearTimeout(timer); if (!loop) return; const left = loop[1] - pos(); if (left <= 0.03 || pos() < loop[0] - 1) { seek(loop[0]); timer = setTimeout(watch, 300) } else timer = setTimeout(watch, Math.max(15, Math.min(400, left * 900))) }
+  const watch = () => { clearTimeout(timer); if (!loop) return; const left = loop[1] - pos(); if (left <= 0.03 || pos() < loop[0] - 1) { seek(loop[0]); timer = setTimeout(watch, 300) } else timer = setTimeout(watch, Math.max(15, Math.min(400, left * 900 / (window.__lab?.pace?.() ?? 1)))) }
   const ev = P._events ?? P.getEvents?.(), on = () => { if (sig().spotify.now()?.uri !== uri) read() }; ev?.addListener?.('update', on); put(body, box); read()
   return () => { clearTimeout(timer); loop = null; ev?.removeListener?.('update', on) }
 }

@@ -25,6 +25,8 @@ All code in `src/`, `lab-tab/`, `spotify-signal/`, `everynoise-tab/`, `audio-hel
 | [Every Noise at Once](https://everynoise.com) | Glenn McDonald | Genre names, map positions, colors and playlists. You save the pages yourself and the tab is built on your Mac | No license stated. **Don't publish the data or a built tab without permission** |
 | [stats.fm](https://stats.fm) | stats.fm | Public profile data, through a web API that isn't officially documented | stats.fm's terms |
 | [MusicBrainz](https://musicbrainz.org) | MetaBrainz Foundation | Artist countries, only when you ask for them | Core data CC0 |
+| [AutoEq](https://github.com/jaakkopasanen/AutoEq) | Jaakko Pasanen, with measurements by oratory1990, crinacle, Rtings and others | Headphone corrections, read from its public list when you search. None are included | MIT |
+| macOS sound models | Apple | Voice isolation and sound classification are parts of macOS. Signal asks macOS for them and includes none | macOS license |
 | Lyrics | Spotify's lyrics providers | Shown from Spotify's own service, never stored or included | Copyright of their owners |
 
 Signal also gets along with [Marketplace](https://github.com/spicetify/marketplace) (Spicetify contributors, MIT), [Data Porter](https://github.com/Prog-Jacob/spicetify-apps) (Ahmed Abdelaziz, MIT) and [Your Library](https://github.com/harbassan/spicetify-apps) (harbassan, no license stated). None of them is included or required.

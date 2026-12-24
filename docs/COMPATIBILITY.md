@@ -8,7 +8,7 @@ Signal uses parts of Spotify that are not documented and change between versions
 node tools/compat.mjs
 ```
 
-This looks inside your Spotify for the 35 things Signal relies on, and says which feature would miss what. It only reads. The installer runs it too: before installing, and again once Spicetify has prepared Spotify, because ten of them only exist after that.
+This looks inside your Spotify for the 39 things Signal relies on, and says which feature would miss what. It only reads. The installer runs it too: before installing, and again once Spicetify has prepared Spotify, because some of them only exist after that.
 
 It can find missing parts, not changed behavior. "Found" is not the same as "tested".
 

@@ -187,3 +187,37 @@ export function signalPath({ source, audio, dev, on, pitchReady = true }) {
   if (dev?.name) out.push(['Output', `${dev.name}${dev.transport === 'bluetooth' ? ' over Bluetooth' : ''}${dev.fs ? `, ${dev.fs / 1000} kHz` : ''}`])
   return out
 }
+
+// ---- slower playback
+/** What an update from Spotify means for the seconds still waiting to be heard: 'none', 'next' (the song ended by itself, keep them) or 'jump' (the listener went somewhere else, drop them). Times in ms. */
+export function moveKind({ sameSong, expected, actual, duration }) {
+  if (!sameSong) return duration > 0 && expected >= duration - 13000 ? 'next' : 'jump'      // crossfade can start the next song up to 12 s early
+  if (Math.abs(actual - expected) < 1500) return 'none'
+  return duration > 0 && expected >= duration - 2500 && actual < 3000 ? 'next' : 'jump'      // repeat one
+}
+/** Whether Spotify can go back this many seconds without leaving the song or landing in a crossfade. */
+export const canGoBack = (position, back, faded) => position / 1000 >= back + 1.5 + (faded ? 13 : 0)
+/** Where the listener is: `clock` is the last known place, moving at the chosen speed. */
+export const heardAt = (clock, now, duration = Infinity) => Math.min(Math.max(0, clock.pos + (clock.paused ? 0 : (now - clock.at) * clock.rate)), duration)
+
+// ---- studio: stems, tape, reverb, graphic EQ
+export const STUDIO = { on: false, bypass: false, stems: false, vocals: 1, drums: 1, bass: 1, other: 1, tape: 0, wow: 0, flutter: 0, width: 1, mid: [0, 0, 0], side: [0, 0, 0], graphic: false, bands: Array(31).fill(0), reverb: 0, decay: 2.5, room: 0.6, damp: 0.4, pre: 20, reverse: 0, reverseTime: 0.8, room2: false }
+/** The middle of each graphic EQ band, as printed on real ones. */
+export const THIRDS = ['20', '25', '31', '40', '50', '63', '80', '100', '125', '160', '200', '250', '315', '400', '500', '630', '800', '1k', '1.25k', '1.6k', '2k', '2.5k', '3.15k', '4k', '5k', '6.3k', '8k', '10k', '12.5k', '16k', '20k']
+/** One-click sounds. `speed` and `keep` belong to the speed control, the rest to the studio. */
+export const MOODS = {
+  'Slowed + reverb': { speed: 0.84, keep: false, reverb: 0.42, decay: 4.2, room: 0.75, damp: 0.45, pre: 30 },
+  'Daycore': { speed: 0.75, keep: false, reverb: 0.2, decay: 2.4, room: 0.55, damp: 0.5, pre: 15 },
+  'Empty hall': { speed: 1, reverb: 0.6, decay: 6.5, room: 1, damp: 0.3, pre: 60 },
+  'Worn cassette': { speed: 1, tape: 0.45, wow: 0.4, flutter: 0.35, width: 0.8, reverb: 0.06 },
+  'Dream sequence': { speed: 0.9, keep: false, reverb: 0.35, decay: 5, room: 0.9, damp: 0.5, pre: 40, reverse: 0.45, reverseTime: 0.8, width: 1.2 },
+}
+/** What a mood changes and what it leaves alone: tone, stems and room correction stay yours. */
+export function applyMood(studio, mood) { const { speed = 1, keep = null, ...m } = mood, fx = ['tape', 'wow', 'flutter', 'width', 'reverb', 'decay', 'room', 'damp', 'pre', 'reverse', 'reverseTime']; return { studio: { ...studio, ...Object.fromEntries(fx.map(k => [k, STUDIO[k]])), ...m, on: true, bypass: false }, speed, keep } }
+/** Settings kept for this song, else for one of its artists, else null. */
+export function recallFor(store, uri, artists) { if (store[uri]) return { by: 'song', key: uri, ...store[uri] }; for (const a of artists) if (store[a]) return { by: 'artist', key: a, ...store[a] }; return null }
+/** Adds one entry and drops the oldest beyond `most`. */
+export function rememberFor(store, key, value, most = 500) { const { [key]: _, ...rest } = store, keys = Object.keys(rest); for (const k of keys.slice(0, Math.max(0, keys.length + 1 - most))) delete rest[k]; return { ...rest, [key]: value } }
+/** The headphone list of AutoEq: [{ name, by, path }]. */
+export function parseHeadphones(text) { const out = []; for (const m of text.matchAll(/^- \[(.+?)\]\(\.\/(.+)\) by (.+)$/gm)) out.push({ name: m[1], path: m[2], by: m[3] }); return out }
+export function findHeadphones(list, query, most = 12) { const words = query.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return []; return list.filter(x => { const n = x.name.toLowerCase(); return words.every(w => n.includes(w)) }).sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, most) }

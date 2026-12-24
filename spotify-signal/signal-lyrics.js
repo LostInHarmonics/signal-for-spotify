@@ -6,7 +6,7 @@
   const q = (s, e = document) => e.querySelector(s), h = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k.startsWith('on') ? e.addEventListener(k.slice(2), v) : k === 'class' ? e.className = v : e.setAttribute(k, v); e.append(...kids.filter(x => x != null)); return e }
   const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('lyrics:' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('lyrics:' + k, JSON.stringify(v)) } catch {} } }
   const state = () => P.PlayerAPI._state ?? {}, playing = () => { const s = state(); return !!s.item && !s.isPaused && !s.isBuffering }
-  const shift = () => store.get('shift', {})[id] ?? 0, now = () => { const s = state(); return (+s.positionAsOfTimestamp || 0) + (playing() ? (Date.now() - +s.timestamp) * (+s.speed || 1) : 0) + shift() }
+  const shift = () => store.get('shift', {})[id] ?? 0, now = () => { const s = state(), slow = window.__lab?.heard?.(); return (slow ?? (+s.positionAsOfTimestamp || 0) + (playing() ? (Date.now() - +s.timestamp) * (+s.speed || 1) : 0)) + shift() }
   let id = '', song = null, status = 'idle', views = new Set(), timer = 0, size = store.get('size', 1), words = store.get('words', true), turn = 0
 
   // ---- the lyrics
@@ -57,7 +57,7 @@
   function tick() {
     clearTimeout(timer); if (!views.size || document.hidden) return; const t = now(); for (const v of views) v.show(t); if (!song?.synced || !playing()) return
     const i = X.at(song.lines, t), l = song.lines[i]; let n = X.next(song.lines, t); if (l?.rest) { const d = (l.end - l.start) / 3; n = Math.min(n, l.start + d * (Math.floor((t - l.start) / d) + 1)) }
-    if (Number.isFinite(n)) timer = setTimeout(tick, Math.max(12, (n - t) / (+state().speed || 1) + 3))
+    if (Number.isFinite(n)) timer = setTimeout(tick, Math.max(12, (n - t) / ((+state().speed || 1) * (window.__lab?.pace?.() ?? 1)) + 3))
   }
 
   // ---- the page

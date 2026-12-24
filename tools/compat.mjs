@@ -16,6 +16,7 @@ export const NEEDS = {
   'Your library, playlists and history': { text: ['LibraryAPI', 'PlaylistAPI', 'RootlistAPI', 'PlayHistoryAPI'] },
   'Finding songs and artists': { text: ['queryArtistOverview', 'searchModalResults'] },
   'Song links and copying': { text: ['metadata/4', 'ClipboardAPI'] },
+  'DJ tab and speed control': { text: ['getQueue', 'addToQueue', 'seekTo'], css: ['player-controls__right'] },
   'Sound quality and settings': { text: ['PlaybackAPI', 'EqualizerAPI', 'AudioOutputDevicesAPI', 'SettingsAPI'] }
 }
 /** Text files of a zip archive (Spotify's xpui.spa), read without unpacking it to disk. */

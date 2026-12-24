@@ -149,8 +149,8 @@ function enMount(root) {
   scroll.append(map); root.replaceChildren(bar, info, scroll, hintY, strip, card)
 
   const main = root.closest('.Root__main-view') ?? root.parentElement
-  const size = () => { root.style.height = main.clientHeight + 'px'; if (heat) paintHeat(); if (Math.abs(scroll.clientWidth - sizedFor) > 40) { const first = !sizedFor; sizedFor = scroll.clientWidth; if (!first || !enSaved.zoom) return setZoom(fit()) } later() }
-  zoom = enSaved.zoom || 1; root.style.height = main.clientHeight + 'px'; const { x: x0 = 0, y: y0 = 0 } = enSaved; setZoom(enSaved.zoom || fit()); scroll.scrollTo(x0 * zoom, y0 * zoom); remember(); select(selected); draw(); paintHeat()
+  const size = () => { root.style.height = `calc(${main.clientHeight}px / var(--sig-text, 1))`; if (heat) paintHeat(); if (Math.abs(scroll.clientWidth - sizedFor) > 40) { const first = !sizedFor; sizedFor = scroll.clientWidth; if (!first || !enSaved.zoom) return setZoom(fit()) } later() }
+  zoom = enSaved.zoom || 1; root.style.height = `calc(${main.clientHeight}px / var(--sig-text, 1))`; const { x: x0 = 0, y: y0 = 0 } = enSaved; setZoom(enSaved.zoom || fit()); scroll.scrollTo(x0 * zoom, y0 * zoom); remember(); select(selected); draw(); paintHeat()
   const ro = new ResizeObserver(size); ro.observe(main)
   const tick = () => { const s = P.PlayerAPI?._state, g = s?.item && !s.isPaused ? EN_BY_TRACK.get(s.item.uri) ?? null : null; if (g !== playing) { playing = g; now.hidden = !g; remark() } }
   // Frames stop while the window is covered, so also catch up on a timer and when it reappears.

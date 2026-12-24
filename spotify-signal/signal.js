@@ -43,7 +43,8 @@
   const span = ms => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min` }
   const state = () => P.PlayerAPI._state ?? {}
   const duration = () => +state().duration || +state().item?.metadata?.duration || 0
-  const position = () => { const s = state(); const p = (+s.positionAsOfTimestamp || 0) + (s.isPaused || s.isBuffering ? 0 : (Date.now() - +s.timestamp) * (+s.speed || 1)); return Math.min(Math.max(p, 0), duration() || p) }
+  const pace = () => window.__lab?.pace?.() ?? 1     // below 1 while a song is slowed down
+  const position = () => { const slow = window.__lab?.heard?.(); if (slow != null) return slow; const s = state(); const p = (+s.positionAsOfTimestamp || 0) + (s.isPaused || s.isBuffering ? 0 : (Date.now() - +s.timestamp) * (+s.speed || 1)); return Math.min(Math.max(p, 0), duration() || p) }
   const seek = ms => P.PlayerAPI.seekTo(Math.round(Math.min(Math.max(ms, 0), Math.max(duration() - 500, 0))))
 
   // ---------- signal path
@@ -170,7 +171,7 @@
   /** Adds the time listened since the last call. Called when something changes, not on a clock. A stretch can't be longer than what was left of the song, so a sleeping Mac is never counted. */
   function account() {
     const s = state(), now = Date.now(), on = !!s.item && !s.isPaused && !s.isBuffering, then = from
-    from = on ? { at: now, left: Math.max(0, duration() - position()) / (+s.speed || 1), item: s.item } : null
+    from = on ? { at: now, left: Math.max(0, duration() - position()) / ((+s.speed || 1) * pace()), item: s.item } : null
     if (then) add(Math.min(now - then.at, then.left + 1500), then.item)
   }
   function add(ms, item) {
@@ -195,25 +196,25 @@
   .sig-on [data-testid="context-item-info-quality"]{display:none}
   .sig-focus .Root__nav-bar,.sig-focus .Root__right-sidebar{display:none!important}
   .sig-focus .Root__main-view{grid-column:1/-1!important}
-  #sig-chip{display:flex;align-items:center;gap:7px;height:26px;padding:0 9px;margin-right:6px;background:none;border:1px solid rgba(var(--spice-rgb-text),.2);border-radius:2px;color:var(--spice-text);font:500 11px ui-monospace,"SF Mono",Menlo,monospace;white-space:nowrap;cursor:pointer}
+  #sig-chip{display:flex;align-items:center;gap:7px;min-height:26px;padding:0 9px;margin-right:6px;background:none;border:1px solid rgba(var(--spice-rgb-text),.2);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font:500 12px ui-monospace,"SF Mono",Menlo,monospace;white-space:nowrap;cursor:pointer}
   #sig-chip:hover,#sig-chip[aria-expanded=true]{border-color:var(--spice-button)}
   #sig-chip i{width:6px;height:6px;background:var(--spice-button)} #sig-chip.alt i{background:var(--spice-warn,#ffb24a)}
-  #sig-panel,#sig-palette{position:fixed;z-index:9000;background:var(--spice-main-elevated,#10141a);border:1px solid rgba(var(--spice-rgb-text),.2);border-radius:2px;color:var(--spice-text);font-size:13px;line-height:1.4;box-shadow:var(--sig-shadow)}
+  #sig-panel,#sig-palette{position:fixed;z-index:9000;background:var(--spice-main-elevated,#10141a);border:1px solid rgba(var(--spice-rgb-text),.2);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font-size:14px;line-height:1.4;box-shadow:var(--sig-shadow)}
   #sig-panel{right:12px;bottom:104px;width:340px;max-width:calc(100vw - 24px);max-height:calc(100vh - 190px);overflow:auto}
   #sig-panel section{padding:14px 16px;border-top:1px solid rgba(var(--spice-rgb-text),.09)} #sig-panel section:first-child{border:0}
-  #sig-panel h3{margin:0 0 8px;font-size:13px;font-weight:600}
+  #sig-panel h3{margin:0 0 8px;font-size:14px;font-weight:600}
   .sig-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:26px} .sig-row>span:first-child{color:var(--spice-subtext)}
-  .sig-row b{font:500 12px ui-monospace,"SF Mono",Menlo,monospace;text-align:right}
-  .sig-notes{margin:8px 0 0;padding:0;list-style:none;color:var(--spice-warn,#ffb24a);font-size:12px} .sig-notes li{padding:2px 0} .sig-ok{color:var(--spice-button);font-size:12px;margin:8px 0 0}
-  .sig-btn{background:none;border:1px solid rgba(var(--spice-rgb-text),.25);border-radius:2px;color:var(--spice-text);font-size:12px;padding:5px 10px;cursor:pointer} .sig-btn:hover{border-color:var(--spice-button)} .sig-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .sig-sw{width:30px;height:16px;padding:2px;border:0;border-radius:2px;background:var(--spice-misc);cursor:pointer;flex:none} .sig-sw::after{content:"";display:block;width:12px;height:12px;background:var(--spice-text);transition:transform .12s} .sig-sw[aria-checked=true]{background:var(--spice-warn,#ffb24a)} .sig-sw[aria-checked=true]::after{transform:translateX(14px);background:var(--spice-main)}
+  .sig-row b{font:500 13px ui-monospace,"SF Mono",Menlo,monospace;text-align:right}
+  .sig-notes{margin:8px 0 0;padding:0;list-style:none;color:var(--spice-warn,#ffb24a);font-size:13px} .sig-notes li{padding:2px 0} .sig-ok{color:var(--spice-button);font-size:13px;margin:8px 0 0}
+  .sig-btn{background:none;border:1px solid rgba(var(--spice-rgb-text),.25);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font-size:13px;padding:5px 10px;cursor:pointer} .sig-btn:hover{border-color:var(--spice-button)} .sig-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .sig-sw{width:30px;height:16px;padding:2px;border:0;border-radius:var(--sig-r-s,8px);background:var(--spice-misc);cursor:pointer;flex:none} .sig-sw::after{content:"";display:block;width:12px;height:12px;background:var(--spice-text);transition:transform .12s} .sig-sw[aria-checked=true]{background:var(--spice-warn,#ffb24a)} .sig-sw[aria-checked=true]::after{transform:translateX(14px);background:var(--spice-main)}
   #sig-chip:focus-visible,.sig-btn:focus-visible,.sig-sw:focus-visible{outline:2px solid var(--spice-button);outline-offset:2px}
   #sig-palette{left:50%;top:14vh;width:560px;max-width:calc(100vw - 40px);transform:translateX(-50%)}
-  #sig-palette input{width:100%;box-sizing:border-box;height:48px;padding:0 16px;background:none;border:0;border-bottom:1px solid rgba(var(--spice-rgb-text),.12);outline:0;color:var(--spice-text);font-size:16px}
+  #sig-palette input{width:100%;box-sizing:border-box;min-height:48px;padding:0 16px;background:none;border:0;border-bottom:1px solid rgba(var(--spice-rgb-text),.12);outline:0;color:var(--spice-text);font-size:16px}
   #sig-palette ul{margin:0;padding:6px;list-style:none;max-height:46vh;overflow:auto} #sig-palette li{display:flex;justify-content:space-between;gap:16px;padding:8px 10px;cursor:pointer}
-  #sig-palette li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #sig-palette li span:last-child{color:var(--spice-subtext);font-size:12px;flex:none}
+  #sig-palette li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #sig-palette li span:last-child{color:var(--spice-subtext);font-size:13px;flex:none}
   #sig-palette li[aria-selected=true]{background:var(--spice-highlight-elevated,#1b232c);box-shadow:inset 2px 0 var(--spice-button)}
-  #sig-toast{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:9100;padding:8px 14px;background:var(--spice-main-elevated,#10141a);border:1px solid var(--spice-button);border-radius:2px;color:var(--spice-text);font-size:13px;pointer-events:none}
+  #sig-toast{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:9100;padding:8px 14px;background:var(--spice-main-elevated,#10141a);border:1px solid var(--spice-button);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font-size:14px;pointer-events:none}
   @media (prefers-reduced-motion:reduce){.sig-sw::after{transition:none}}` })
   document.head.append(style); document.body.classList.add('sig-on')
 
@@ -331,7 +332,7 @@
     const f = await analyse(next); if (uri === next) { facts = f; draw(); follow() }
   }
   function follow() {
-    clearTimeout(tick); const s = state(), on = !!s.item && !s.isPaused && !s.isBuffering, rate = +s.speed || 1, waits = []
+    clearTimeout(tick); const s = state(), on = !!s.item && !s.isPaused && !s.isBuffering, rate = (+s.speed || 1) * pace(), waits = []
     if (on && loop.b != null) { const left = (loop.b - position()) / rate; if (left <= 0) seek(loop.a); waits.push(left <= 0 ? 700 : left) }
     if (!document.hidden) { paint(); if (on && canvas.isConnected && shape) { const d = duration() || 1, n = shape.length, head = position() / d * n; waits.push((Math.floor(head) + 1 - head) / n * d / rate + 8) } }
     if (waits.length) tick = setTimeout(follow, Math.max(30, Math.min(...waits)))

@@ -42,19 +42,21 @@ export function tempoMatch(from, to, { halves = true, tolerance = 6 } = {}) {
   return { ...best, score: Math.exp(-((best.pct / tolerance) ** 2) * 1.2), why: `${from.toFixed(0)} → ${to.toFixed(0)} BPM: ${best.name}${Math.abs(best.pct) < 0.05 ? 'no change needed' : `${best.pct > 0 ? 'speed up' : 'slow down'} ${Math.abs(best.pct).toFixed(1)}%`}` }
 }
 
-export const WEIGHTS = { key: 3, bpm: 3, energy: 1.5, genre: 1.5, artist: 1, recency: 0.5, discovery: 0.5, familiarity: 0.5, history: 0.5 }
-export const WEIGHT_NAMES = { key: 'Musical key', bpm: 'Tempo', energy: 'Energy', genre: 'Similar genre', artist: 'Different artist', recency: 'Not heard lately', discovery: 'New to me', familiarity: 'Familiar', history: 'My usual' }
+export const WEIGHTS = { key: 3, bpm: 3, energy: 1.5, genre: 1.5, timbre: 1.5, rhythm: 1, artist: 1, recency: 0.5, discovery: 0.5, familiarity: 0.5, history: 0.5 }
+export const WEIGHT_NAMES = { key: 'Musical key', bpm: 'Tempo', energy: 'Energy', genre: 'Similar genre', timbre: 'Similar timbre', rhythm: 'Similar rhythm', artist: 'Different artist', recency: 'Not heard lately', discovery: 'New to me', familiarity: 'Familiar', history: 'My usual' }
 
 /**
  * Scores going from one song to the next, 0 to 1, with a reason for every part. Facts that are not known are left out of the
  * score (never counted as zero) and lower `known`, the share of the weights that could be judged.
  * Songs: { key, mode, bpm, energy (0-1), genres: [[id, share]], artists: [ids], lastPlayed, plays }
  */
-export function transition(a, b, { weights = WEIGHTS, likeness, energyStep = 0, now = Date.now(), maxPlays = 1, halves = true } = {}) {
+export function transition(a, b, { weights = WEIGHTS, likeness, sound, energyStep = 0, now = Date.now(), maxPlays = 1, halves = true } = {}) {
   const parts = [], put = (id, r) => { if (r && weights[id] > 0) parts.push({ id, name: WEIGHT_NAMES[id], weight: weights[id], score: r.score, why: r.why }) }, days = b.lastPlayed == null ? null : (now - b.lastPlayed) / 864e5
   put('key', keyMatch(a, b)); put('bpm', tempoMatch(a.bpm, b.bpm, { halves }))
   if (a.energy != null && b.energy != null) { const d = b.energy - a.energy - energyStep; put('energy', { score: Math.max(0, 1 - Math.abs(d) * 2.5), why: `energy ${Math.round(a.energy * 100)} → ${Math.round(b.energy * 100)}` }) }
   if (likeness && a.genres?.length && b.genres?.length) { const s = likeness(a.genres, b.genres); put('genre', { score: s, why: s >= 0.99 ? 'same genres' : `genres ${Math.round(s * 100)}% alike` }) }
+  // sound(a, b): { timbre, rhythm }, each the share of song pairs that are less alike than these two; null when one of them hasn't been analysed
+  if (sound && (weights.timbre > 0 || weights.rhythm > 0)) { const s = sound(a, b); if (s) { const say = (v, n) => ({ score: v, why: `${n} closer than ${Math.round(v * 100)}% of song pairs` }); put('timbre', say(s.timbre, 'timbre')); put('rhythm', say(s.rhythm, 'rhythm')) } }
   if (a.artists?.length && b.artists?.length) { const same = b.artists.some(x => a.artists.includes(x)); put('artist', { score: same ? 0 : 1, why: same ? 'same artist again' : 'different artist' }) }
   if (b.plays != null) {
     put('recency', { score: days === null ? 1 : 1 - Math.exp(-days / 30), why: days === null ? 'never played' : days < 1 ? 'played today' : `last played ${Math.round(days)} days ago` })
@@ -73,7 +75,7 @@ export const CURVES = { level: { name: 'Steady', at: () => null }, build: { name
  * Orders songs so each one follows well from the last. Picks among the best few at random (seeded) so results vary but can be repeated.
  * artistGap: songs before the same artist may return. maxPerArtist: most songs by one artist.
  */
-export function smartShuffle(songs, { length = songs.length, start = null, weights = WEIGHTS, artistGap = 3, maxPerArtist = Infinity, curve = 'level', chance = 0.25, seed = 1, likeness, now, halves } = {}) {
+export function smartShuffle(songs, { length = songs.length, start = null, weights = WEIGHTS, artistGap = 3, maxPerArtist = Infinity, curve = 'level', chance = 0.25, seed = 1, likeness, sound, now, halves } = {}) {
   const random = rng(seed), left = songs.slice(), used = new Map(), out = [], reasons = [], shape = CURVES[curve]?.at ?? (() => null)
   const take = s => { left.splice(left.indexOf(s), 1); out.push(s); for (const a of s.artists ?? []) used.set(a, [(used.get(a)?.[0] ?? 0) + 1, out.length]) }
   const allowed = s => (s.artists ?? []).every(a => { const u = used.get(a); return !u || (u[0] < maxPerArtist && out.length - u[1] >= artistGap) })
@@ -82,7 +84,7 @@ export function smartShuffle(songs, { length = songs.length, start = null, weigh
   while (out.length < length && left.length) {
     const prev = out.at(-1), goal = shape(out.length / Math.max(1, length - 1)), pool = left.filter(allowed)
     if (!pool.length) return { songs: out, reasons, stopped: 'The artist limits leave no song that may come next.' }
-    const scored = pool.map(s => { const t = transition(prev, s, { weights, likeness, now, halves, energyStep: goal === null || prev.energy == null ? 0 : goal - prev.energy }); let v = t.score ?? 0.5; if (goal !== null && s.energy != null) v = v * 0.6 + 0.4 * (1 - Math.min(1, Math.abs(s.energy - goal) * 2)); return [v * (0.6 + 0.4 * t.known), s, t] }).sort((x, y) => y[0] - x[0])
+    const scored = pool.map(s => { const t = transition(prev, s, { weights, likeness, sound, now, halves, energyStep: goal === null || prev.energy == null ? 0 : goal - prev.energy }); let v = t.score ?? 0.5; if (goal !== null && s.energy != null) v = v * 0.6 + 0.4 * (1 - Math.min(1, Math.abs(s.energy - goal) * 2)); return [v * (0.6 + 0.4 * t.known), s, t] }).sort((x, y) => y[0] - x[0])
     const top = scored.slice(0, Math.max(1, Math.round(1 + chance * 12))), pick = top[Math.max(0, random.weighted(top.map(x => Math.exp((x[0] - top[0][0]) * 14))))]
     take(pick[1]); reasons.push(pick[2])
   }
@@ -90,11 +92,11 @@ export function smartShuffle(songs, { length = songs.length, start = null, weigh
 }
 
 /** The smoothest chain of songs from one to another. Each step may use the `width` best followers. */
-export function harmonicPath(from, to, pool, { weights = { key: 3, bpm: 3, energy: 1 }, width = 24, halves } = {}) {
+export function harmonicPath(from, to, pool, { weights = { key: 3, bpm: 3, energy: 1 }, width = 24, halves, sound } = {}) {
   const all = [from, ...pool.filter(s => s !== from && s !== to), to], memo = new Map()
-  const near = i => { if (!memo.has(i)) memo.set(i, all.map((s, j) => { if (i === j) return null; const t = transition(all[i], s, { weights, halves }); return t.score === null ? null : [j, 0.08 + (1 - t.score) ** 1.5] }).filter(Boolean).sort((a, b) => a[1] - b[1]).slice(0, width).concat(i !== all.length - 1 ? (() => { const t = transition(all[i], to, { weights, halves }); return t.score === null ? [] : [[all.length - 1, 0.08 + (1 - t.score) ** 1.5]] })() : [])); return memo.get(i) }
+  const near = i => { if (!memo.has(i)) memo.set(i, all.map((s, j) => { if (i === j) return null; const t = transition(all[i], s, { weights, halves, sound }); return t.score === null ? null : [j, 0.08 + (1 - t.score) ** 1.5] }).filter(Boolean).sort((a, b) => a[1] - b[1]).slice(0, width).concat(i !== all.length - 1 ? (() => { const t = transition(all[i], to, { weights, halves, sound }); return t.score === null ? [] : [[all.length - 1, 0.08 + (1 - t.score) ** 1.5]] })() : [])); return memo.get(i) }
   const r = shortestPath(near, new Map([[0, 0]]), new Map([[all.length - 1, 0]]))
-  return r && { songs: r.path.map(i => all[i]), reasons: r.path.map((i, k) => k ? transition(all[r.path[k - 1]], all[i], { weights, halves }) : null) }
+  return r && { songs: r.path.map(i => all[i]), reasons: r.path.map((i, k) => k ? transition(all[r.path[k - 1]], all[i], { weights, halves, sound }) : null) }
 }
 
 export const phraseSeconds = (bpm, bars = 16, beats = 4) => bpm > 0 ? (bars * beats * 60) / bpm : null

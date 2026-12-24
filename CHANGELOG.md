@@ -1,6 +1,17 @@
 # Changes
 
-## Unreleased
+## 2.1.0-beta.1
+
+- **DJ tab**: two decks, loops, eight cue pads, effects, XY pads, five mix styles, key matching, beat grid correction, Automix, set history, your own keys, and MIDI controllers with lights and motor faders
+- **Slower songs**: a speed button beside the play controls, with or without the original pitch
+- **Studio** in Lab: slowed + reverb, stems, tape, stereo width, middle and side EQ, 31 bands, room correction, comparison at equal loudness, settings remembered per song and artist
+- **Headphone corrections** from AutoEq, by name
+- **Acoustics** in Music DNA: songs that sound alike, dynamic range, loudness, rhythm, different masters of one song, and instruments heard while playing
+- **When you listen**: heatmaps from all years to five-minute steps
+- DJ sets also match timbre and rhythm
+- **New look**: glass or solid panels, true black, larger text, and pages that fold at any window or text size. Nothing on Signal's own pages is smaller than 12 px
+- Signal Audio is replaced in one step when updating, so macOS no longer logs a refused start
+- Pictures and video can be made without Chrome
 
 - **Anyone may now install and use Signal**, under the Signal Personal Use License. Redistributing it, selling it or claiming it as your own still isn't allowed
 

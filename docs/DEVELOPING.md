@@ -22,6 +22,7 @@ zsh tools/spotify.sh test      # restarts Spotify with a local debugging port, k
 zsh tools/dev/reload.sh        # build, install, reload the page
 zsh tools/dev/flow.sh          # clicks through every page; playback calls are replaced, nothing is changed
 node tools/dev/pages.mjs <folder> 1400x940 dna memory   # pictures, errors, low-contrast text
+node tools/dev/sizes.mjs <folder> 1700,980,760          # cut-off text, overlaps and things sticking out, at several widths
 node tools/dev/prof.mjs 6      # processor time per function on the open page
 node tools/dev/trace.mjs 3     # what makes the page restyle, lay out and paint
 node tools/dev/heap.mjs        # memory of the page and the worker
@@ -62,4 +63,4 @@ node tools/demo/pictures.mjs         # docs/images/*.png
 node tools/demo/film.mjs             # docs/images/demo.mp4
 ```
 
-Both run the real pages in a separate Chrome without internet. `tools/demo/data.mjs` invents the listener: artists, songs, genres, covers and dates. Never use pictures of a real account. The lyrics picture is made separately.
+Both run the real pages in a separate browser without internet: Google Chrome if it is installed, otherwise the WebKit built into macOS. `tools/demo/data.mjs` invents the listener: artists, songs, genres, covers and dates. Never use pictures of a real account. The lyrics picture is made separately.

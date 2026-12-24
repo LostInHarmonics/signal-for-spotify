@@ -29,7 +29,7 @@ final class Server {
     private struct Client { let connection: NWConnection; var listening = true, watching = true }
     private let source: AudioSource, key: String, port: UInt16, store: DiagStore
     private var listeners: [NWListener] = [], pages: [ObjectIdentifier: Client] = [:], tools: [ObjectIdentifier: NWConnection] = [:], lastSave = Date.distantPast
-    private var current = Settings()
+    private var current = Settings(), slowed = false, mixing = false, crafting = false
     init(_ s: AudioSource, _ k: String, port p: UInt16, diagnostics: URL) { source = s; key = k; port = p; store = DiagStore(folder: diagnostics); s.onReport = { [weak self] d in self?.report(d) } }
 
     func start() throws {
@@ -50,10 +50,10 @@ final class Server {
     }
     private func drop(_ c: NWConnection) {
         c.stateUpdateHandler = nil; tools.removeValue(forKey: ObjectIdentifier(c))
-        if pages.removeValue(forKey: ObjectIdentifier(c)) != nil { if pages.isEmpty { source.analyze(Analysis()); source.setPlaying(true) }; wantAudio() }     // with no page left to say so, assume music may play
+        if pages.removeValue(forKey: ObjectIdentifier(c)) != nil { if pages.isEmpty { slowed = false; mixing = false; crafting = false; source.slow(1, keep: true); source.desk(DeskSettings()); source.studio(StudioSettings()); source.hear(false); source.analyze(Analysis()); source.setPlaying(true) }; wantAudio() }     // with no page left to say so, assume music may play
     }
     /// With processing on, keep going when the page reloads so the sound does not jump.
-    private func wantAudio() { source.setWatched(pages.values.contains { $0.listening && $0.watching }); source.setWanted(current.enabled || pages.values.contains(where: \.listening)) }
+    private func wantAudio() { source.setWatched(pages.values.contains { $0.listening && $0.watching }); source.setWanted(current.enabled || slowed || mixing || crafting || pages.values.contains(where: \.listening)) }
 
     private func receive(_ c: NWConnection, page: Bool, known: Bool) {
         c.receiveMessage { [weak self] data, ctx, _, err in guard let self, err == nil else { c.cancel(); return }
@@ -72,11 +72,21 @@ final class Server {
     }
     private func fromPage(_ j: [String: Any], _ c: NWConnection, _ small: Bool) {
         if let d = j["diag"] as? [String: Any], Date().timeIntervalSince(lastSave) >= 0.5 { lastSave = Date(); let at = store.save(d); for t in tools.values { send(at.map { ["saved": $0] } ?? ["error": "The snapshot was refused: too large or not valid"], to: t) } }
+        if let v = j["room"] as? [String: Any] {      // 32-bit floats as base64: the only large thing the page may send besides diagnostics
+            func floats(_ k: String) -> [Float] { guard let t = v[k] as? String, let d = Data(base64Encoded: t), d.count <= 1_200_000 else { return [] }; return d.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }.map { $0.isFinite ? $0 : 0 } }
+            source.room(floats("l"), floats("r"), v["rate"] as? Double ?? 0)
+        }
         guard small else { return }
         if j["listen"] != nil || j["watch"] != nil { if let v = j["listen"] as? Bool { pages[ObjectIdentifier(c)]?.listening = v }; if let v = j["watch"] as? Bool { pages[ObjectIdentifier(c)]?.watching = v }; wantAudio() }
         if let v = j["playing"] as? Bool { source.setPlaying(v) }
         if let s = j["settings"], let raw = try? JSONSerialization.data(withJSONObject: s), let v = try? JSONDecoder().decode(Settings.self, from: raw) { current = v; source.apply(v); wantAudio() }
         if let a = j["analysis"] as? [String: Any] { source.analyze(Analysis(a)) }
+        if let v = j["slow"] as? [String: Any], let r = v["rate"] as? Double { slowed = r < 1; source.slow(r, keep: v["keep"] as? Bool ?? true); wantAudio() }
+        if let v = j["desk"] as? [String: Any] { let s = DeskSettings(v); mixing = s.on; source.desk(s); wantAudio() }
+        if let v = j["studio"] as? [String: Any] { let s = StudioSettings(v); crafting = s.on; source.studio(s); wantAudio() }
+        if let v = j["hear"] as? Bool { source.hear(v) }
+        if let v = j["deck"] as? [String: Any] { source.deskDo(v) }
+        if let v = j["moved"] as? Double { source.slowMoved(v) } else if j["jumped"] != nil { source.slowMoved(nil) }
         if j["reset"] != nil { source.resetMeter() }
     }
     private func fromTool(_ j: [String: Any], _ c: NWConnection) {

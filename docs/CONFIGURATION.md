@@ -4,9 +4,12 @@ Almost everything is set inside Spotify.
 
 | Where | What | Default |
 |---|---|---|
-| **Customize** (sliders icon) | Color scheme, light or dark, spacing, where the tabs sit, library rows, hidden parts of Spotify | Sunset, light |
+| **Customize** (sliders icon) | Color scheme, light, dark or black, glass or solid panels, text size in Signal's pages, spacing, where the tabs sit, library rows, hidden parts of Spotify | Sunset, light |
 | **Lyrics page** | Follow words or lines, text size, timing for each song | Words |
 | **Lab > EQ & pitch** | Bands, presets, automatic preamp, crossfeed, pitch, a profile for each device | Off |
+| **Lab > Studio** | Reverb, stems, tape, stereo, 31 bands, room correction, what is remembered per song and artist | Off |
+| **DJ tab** | Mix style and length, sync, effects timing, your own keys or controller | Mixer off |
+| **Acoustics > This song** | Recognize instruments | Off |
 | **Lab > Sound > Settings** | Detail, window, smoothing, averaging, how long peaks stay | 8,192, Hann, none |
 | **Musical DNA**, top bar | Period, comparison, how shared songs and overlapping genres are counted | Lifetime, split equally |
 | Any Music DNA panel, ⋯ | Order, size, hidden, full screen. **Reset layout** undoes it | |
@@ -22,7 +25,7 @@ Almost everything is set inside Spotify.
 | `~/.config/spicetify/config-xpui.ini` | Spicetify's config. [Example](../examples/config-xpui.example.ini) | Not part of the project |
 | `~/Library/Application Support/Signal Audio/key` | The private key between Spotify and Signal Audio, made at installation | Never |
 
-Settings live in Spotify's `localStorage` under `signal:`, `lab:`, `sig2:`, `lyrics:` and `everynoise:`. History, eras and notes are in the IndexedDB database `signal-intelligence`.
+Settings live in Spotify's `localStorage` under `signal:`, `lab:`, `sig2:`, `lyrics:`, `dj:` and `everynoise:`. History, eras and notes are in the IndexedDB database `signal-intelligence`.
 
 ## Signal Audio
 

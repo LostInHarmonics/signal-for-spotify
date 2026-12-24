@@ -107,7 +107,7 @@ private final class Chain {
 }
 
 /// Why a part of macOS's sound system could not be set up: the step that failed, and macOS's own error number (0 when it gives none).
-struct UnitFailure: Equatable { let step: String, code: OSStatus }
+struct UnitFailure: Equatable, Error { let step: String, code: OSStatus }
 
 /// EQ, crossfeed and pitch. `process` runs on the audio thread: no allocation, no blocking.
 /// Every change fades in over 50 ms, whatever changed.

@@ -5,6 +5,7 @@
 | To | What | When |
 |---|---|---|
 | Spotify | Requests its own app also makes, such as lyrics and track analysis | While you use it |
+| `raw.githubusercontent.com` | Nothing about you. Reads AutoEq's public list of headphones, then the one you pick | Only when you search for headphone corrections |
 | `api.stats.fm` | The public profile name you set | Once a day, and when you ask |
 | `open.spotify.com` | Links of artists, albums and playlists, to find their covers | Only with the patched Constellation |
 | `musicbrainz.org` | Links of artists | Only after you agree in **Explorer > Places** |

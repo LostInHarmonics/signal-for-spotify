@@ -48,3 +48,18 @@ Four-week windows become lists of genre and artist shares, square-rooted (Hellin
 - Days use the Mac's current time zone for all of your history.
 - "First" means first on record. The first 180 days are marked.
 - Likeness of artists comes from shared genre lists, so artists on one small list look isolated.
+
+## How songs sound
+
+From Spotify's own analysis: about a thousand short stretches per song, each with loudness, twelve timbre numbers and twelve notes.
+
+- **Range:** loudest moments (95%) minus quiet ones (10%), weighted by time. **Time at full level:** within 3 dB of the loud moments. **Punch:** the median rise of a hit.
+- **Rhythmic density:** hits a second, where a hit is a rise of at least 4 dB. **Off the beat:** hits further than 14% of a beat from Spotify's beat marks.
+- **Alike:** distance in timbre (weight 50%), rhythm (22%), dynamics (15%) and notes relative to the key (13%), each number measured against how much it varies in your library. Shown as a rank: 90% means closer than 90% of random pairs of your analysed songs.
+- **Check:** on several hundred songs of one real library, the nearest song was by the same artist about three times in ten. Chance would be about once in a hundred. The calculation doesn't know who made a song.
+
+Songs without an analysis are left out and counted, never treated as zero.
+
+## Heatmaps
+
+Each play is spread over the minutes it really covered. All scales add up to the same total. Plays of unknown length are left out and counted.

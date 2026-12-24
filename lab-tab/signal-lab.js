@@ -7,11 +7,11 @@
   const KEY = '__KEY__', store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('lab:' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('lab:' + k, JSON.stringify(v)) } catch {} } }
   const listeners = new Set(), tell = () => listeners.forEach(f => { try { f() } catch (e) { console.warn('[lab]', e) } })
   const clean = { enabled: false, preamp: 0, bands: [], crossfeed: 0, pitch: 0, auto: false, held: 0, preset: null, full: false }
-  const lab = window.__lab = { store, logic: LOGIC, audio: { ...clean, ...store.get('audio', {}), bypass: false }, presets: store.get('presets', []), profiles: store.get('profiles', {}), device: store.get('device', null), perDevice: store.get('perDevice', true), dev: null, health: null, helper: 0, notice: '', keepPitch: true, link: 'off', data: null, palette: [], plays: store.get('plays', []), on: f => (listeners.add(f), () => listeners.delete(f)) }
+  const lab = window.__lab = { store, logic: LOGIC, audio: { ...clean, ...store.get('audio', {}), bypass: false }, presets: store.get('presets', []), profiles: store.get('profiles', {}), device: store.get('device', null), perDevice: store.get('perDevice', true), dev: null, health: null, helper: 0, notice: '', keepPitch: true, slow: { rate: 1, keep: store.get('slowKeep', true), on: false, failed: '' }, desk: { on: false }, mixer: null, studio: { ...LOGIC.STUDIO, ...store.get('studio', {}), bypass: false }, craft: { lag: 0 }, recalled: null, hearing: store.get('hearing', false), link: 'off', data: null, palette: [], plays: store.get('plays', []), on: f => (listeners.add(f), () => listeners.delete(f)) }
 
   // ---- helper link: only while Lab is open or processing is on
   let ws = null, open = false, meters = false, retry = 0, stopped = false, hold = false, graphs = null
-  const wanted = () => !stopped && (open || lab.audio.enabled || hold), listening = () => open || lab.audio.enabled, watching = () => open && meters && !document.hidden, playing = () => { const s = P.PlayerAPI._state; return !!s?.item && !s.isPaused }   // the helper only reports while someone can see it, and rests while nothing plays
+  const wanted = () => !stopped && (open || lab.audio.enabled || hold || lab.slow.rate < 1 || lab.desk.on || lab.studio.on || lab.hearing), listening = () => open || lab.audio.enabled || lab.slow.rate < 1 || lab.desk.on || lab.studio.on || lab.hearing, watching = () => open && meters && !document.hidden, playing = () => { const s = P.PlayerAPI._state; return !!s?.item && !s.isPaused }   // the helper only reports while someone can see it, and rests while nothing plays
   const speed = () => +P.PlayerAPI._state?.speed || 1
   const payload = () => { const { enabled, preamp, bands, crossfeed, pitch, bypass } = lab.audio; return { enabled, preamp, bands, crossfeed, bypass: !!bypass, pitch: pitch + (lab.keepPitch ? 0 : 12 * Math.log2(speed())) } }
   const analysis = () => graphs && open && !document.hidden ? { ...graphs, on: true } : { on: false }   // the detailed graphs are only worked out while someone can see them
@@ -19,17 +19,94 @@
   function connect() {
     clearTimeout(retry); if (!wanted() || ws) return
     const s = ws = new WebSocket('ws://127.0.0.1:47613'); lab.link = 'connecting'
-    s.onopen = () => { s.send(JSON.stringify({ key: KEY, listen: listening(), watch: watching(), playing: playing(), settings: payload(), analysis: analysis() })) }
+    s.onopen = () => { s.send(JSON.stringify({ key: KEY, listen: listening(), watch: watching(), playing: playing(), settings: payload(), analysis: analysis(), slow: { rate: lab.slow.rate, keep: lab.slow.keep }, desk: lab.desk, studio: lab.studio, hear: lab.hearing })); sendRoom() }
     s.onmessage = e => {
       const d = JSON.parse(e.data); lab.link = 'on'
       if (d.ask) { if (d.ask === 'diag') Promise.resolve(lab.diagnose?.()).then(o => o && lab.sendDiag(o)).catch(err => console.warn('[lab] diagnostics', err)); return }
+      if (d.slow) return onSlow(d.slow)
+      if (d.hear) return onHeard(d.hear)
+      if (d.studio) { lab.craft = d.studio; tell(); window.dispatchEvent(new Event('signal:wave')); return }
+      if (d.desk) { lab.mixer = { ...d.desk, at: performance.now() }; lab.onMixer?.(lab.mixer); return }
       lab.data = d; lab.helper = d.v ?? 1; lab.dev = d.dev?.uid ? d.dev : null; if (d.health) lab.health = d.health
       if (lab.helper < 2 && !listening()) return s.close()   // an older helper would keep listening just for diagnostics
       if (lab.dev && lab.dev.uid !== lab.device) moved(lab.dev)
       tell()
     }
-    s.onclose = () => { if (ws !== s) return; ws = null; lab.link = 'off'; lab.data = lab.health = null; tell(); if (wanted()) retry = setTimeout(connect, 2500) }
+    s.onclose = () => { if (ws !== s) return; ws = null; lab.link = 'off'; lab.data = lab.health = null; lab.mixer = null; lab.craft = { lag: 0 }; lab.onMixer?.(null); if (lab.slow.on) lab.setSlow(1); tell(); if (wanted()) retry = setTimeout(connect, 2500) }
   }
+  // ---- slower songs. Spotify keeps playing at normal speed and Signal Audio plays what it hears more slowly, so Spotify gets ahead; now and then it is moved back here.
+  const raw = () => { const s = P.PlayerAPI._state; return (+s?.positionAsOfTimestamp || 0) + (s?.isPaused || s?.isBuffering ? 0 : Date.now() - +s?.timestamp) }, length = () => +P.PlayerAPI._state?.duration || 0, isSong = () => /^spotify:(track|local)/.test(P.PlayerAPI._state?.item?.uri ?? 'spotify:track')
+  const place = { pos: 0, at: 0, rate: 1, paused: false }; let behind = 0, mine = 0, faded = false, seen1 = null
+  const anchor = pos => Object.assign(place, { pos, at: Date.now(), rate: lab.slow.rate, paused: !playing() }), slowing = () => lab.slow.rate < 1 && lab.slow.on
+  /** Where the listener is in the song (ms), or null when that is simply where Spotify is. */
+  lab.heard = () => { const lag = lab.studio.on ? (lab.craft.lag ?? 0) * 1000 : 0; return slowing() ? Math.max(0, LOGIC.heardAt(place, Date.now(), length() || Infinity) - lag * lab.slow.rate) : lag > 100 ? Math.max(0, raw() - lag) : null }
+  lab.pace = () => slowing() && isSong() ? lab.slow.rate : 1
+  const goTo = ms => { mine = Date.now(); return P.PlayerAPI.seekTo(Math.max(0, Math.round(ms))) }
+  function onSlow(d) {
+    const was = lab.slow.on; lab.slow.on = d.on && d.rate < 1; lab.slow.failed = d.failed ? `${d.failed}, ${d.code}` : ''
+    if (d.on) lab.slow.joins = { exact: d.exact, byTime: d.guessed, alike: d.alike, gaps: d.gaps }
+    if (lab.slow.rate >= 1) return
+    if (d.fresh && was && behind > 500) { goTo(lab.heard()); behind = 0; return }        // the waiting seconds were lost with the old output device: take Spotify back to them
+    if (!d.waiting && Date.now() - mine > 700) { behind = d.behind; anchor(raw() - behind) }
+    if (d.ask && playing() && Date.now() - mine > 2000 && LOGIC.canGoBack(raw(), d.ask, faded)) { send({ moved: d.ask }); goTo(raw() - d.ask * 1000) }
+    if (was !== lab.slow.on || lab.slow.failed) { tell(); window.dispatchEvent(new Event('signal:wave')) }
+  }
+  lab.setSlow = v => {
+    v = isSong() ? Math.min(1, Math.max(.5, +v || 1)) : 1; const from = lab.slow.rate, at = slowing() ? LOGIC.heardAt(place, Date.now(), length() || Infinity) : null; if (v === from) return
+    lab.slow.rate = v; send({ listen: listening(), playing: playing(), slow: { rate: v, keep: lab.slow.keep } }); if (at !== null) anchor(at)
+    if (v === 1) { lab.slow.on = false; if (at > 0 && behind > 300 && isSong()) goTo(at); behind = 0 }
+    settle(); tell(); window.dispatchEvent(new Event('signal:wave'))
+  }
+  lab.setSlowKeep = v => { lab.slow.keep = v; store.set('slowKeep', v); if (lab.slow.rate < 1) send({ slow: { rate: lab.slow.rate, keep: v } }); tell() }
+  // ---- the DJ mixer (audio-helper/desk.swift). `setDesk` sends all settings; `deck` asks for something once: { grab, ago }, { skip } or { drop }.
+  lab.setDesk = d => { const turned = d.on !== lab.desk.on; lab.desk = d; if (!d.on) lab.mixer = null; if (turned) settle(); send(turned ? { listen: listening(), playing: playing(), desk: d } : { desk: d }); if (turned) tell() }
+  lab.deck = o => send({ deck: o })
+  // ---- studio (audio-helper/studio.swift)
+  let base = null      // your own settings, while remembered ones for a song or artist are in use
+  const sendStudio = () => { send({ listen: listening(), playing: playing(), studio: lab.studio }); settle() }
+  lab.setStudio = p => { lab.studio = { ...lab.studio, ...p }; const { bypass, ...keep1 } = lab.studio; if (!base) store.set('studio', keep1); sendStudio(); tell() }
+  lab.mood = name => { const r = LOGIC.applyMood(lab.studio, LOGIC.MOODS[name]); if (r.keep !== null) lab.setSlowKeep(r.keep); lab.setStudio(r.studio); lab.setSlow(r.speed) }
+  const whose = () => { const i = P.PlayerAPI._state?.item; return { uri: i?.uri, artists: (i?.artists ?? []).map(a => a.uri).filter(Boolean) } }, kept = () => store.get('recall', {})
+  /** Keeps the current sound for this song or its first artist, or forgets it. */
+  lab.remember = by => { const w = whose(), key = by === 'song' ? w.uri : w.artists[0]; if (!key) return; const { bypass, ...studio } = lab.studio; store.set('recall', LOGIC.rememberFor(kept(), key, { studio, speed: lab.slow.rate, keep: lab.slow.keep })); lab.recalled = { by, key }; base ??= { studio: { ...LOGIC.STUDIO }, speed: 1 }; tell() }
+  lab.forget = () => { const k = lab.recalled?.key; if (!k) return; const { [k]: _, ...rest } = kept(); store.set('recall', rest); lab.recalled = null; tell() }
+  function recall() {
+    const w = whose(), r = LOGIC.recallFor(kept(), w.uri, w.artists); if (r) { if (!base) { const { bypass, ...studio } = lab.studio; base = { studio, speed: lab.slow.rate } } lab.recalled = { by: r.by, key: r.key }; lab.setStudio({ ...LOGIC.STUDIO, ...r.studio }); lab.slow.keep = r.keep ?? lab.slow.keep; lab.setSlow(r.speed ?? 1) }
+    else if (base) { const b = base; base = null; lab.recalled = null; lab.setStudio(b.studio); lab.setSlow(b.speed) }
+  }
+  // Instruments (audio-helper/ears.swift). Added up per song here and handed to the music engine when it is awake anyway, so listening never wakes it
+  const heardSongs = store.get('heard', {}); let heardAt = 0
+  function onHeard(h) {
+    const id = /^spotify:track:(\w{22})$/.exec(P.PlayerAPI._state?.item?.uri ?? '')?.[1]; if (!id || !playing() || lab.studio.on || lab.desk.on || lab.slow.rate < 1) return      // only the song as it is
+    const o = heardSongs[id] ??= { n: 0, sum: {} }; o.n++; for (const [k, v] of Object.entries(h)) o.sum[k] = Math.round(((o.sum[k] ?? 0) + v) * 100) / 100; const ids = Object.keys(heardSongs); if (ids.length > 600) delete heardSongs[ids[0]]; if (Date.now() - heardAt > 20000) { heardAt = Date.now(); store.set('heard', heardSongs) } tell()
+  }
+  lab.heardNow = id => heardSongs[id] ?? null
+  lab.setHearing = v => { lab.hearing = v; store.set('hearing', v); send({ listen: listening(), playing: playing(), hear: v }); settle(); tell() }
+  lab.flushHeard = async () => { const now1 = P.PlayerAPI._state?.item?.uri; for (const [id, o] of Object.entries(heardSongs)) { if (now1 === 'spotify:track:' + id && playing()) continue; await window.__sig.call('putInstruments', { id, heard: o.sum, readings: o.n }); delete heardSongs[id] } store.set('heard', heardSongs) }
+  // Room correction: a measured response from a sound file, kept in this browser's database
+  let roomData = null; const pack = f => { const b = new Uint8Array(f.buffer, f.byteOffset, f.byteLength); let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s) }
+  const sendRoom = () => { if (roomData && ws?.readyState === 1) ws.send(JSON.stringify({ room: { l: pack(roomData.l), r: pack(roomData.r), rate: roomData.rate } })) }
+  lab.room = () => roomData && { name: roomData.name, seconds: roomData.l.length / roomData.rate }
+  lab.setRoom = async file => {
+    if (!file) { roomData = null; await lab.db.set('kv', 'room', null); send({ room: { l: '', r: '', rate: 0 } }); return lab.setStudio({ room2: false }) }
+    const bytes = await file.arrayBuffer(), rate = new DataView(bytes.slice(0, 4)).getUint32(0) === 0x52494646 ? new DataView(bytes).getUint32(24, true) : 48000; let a; try { a = await new OfflineAudioContext(2, 1, rate).decodeAudioData(bytes) } catch { throw Error('That isn’t a sound file Spotify can read. Use a WAV file.') }
+    const most = Math.min(a.length, Math.round(rate * 2), 200000), l = a.getChannelData(0).slice(0, most), r = a.numberOfChannels > 1 ? a.getChannelData(1).slice(0, most) : l; if (!l.some(v => Math.abs(v) > 1e-6)) throw Error('That file is silent.')
+    roomData = { l, r, rate, name: file.name, cut: a.length > most }; await lab.db.set('kv', 'room', roomData); sendRoom(); lab.setStudio({ room2: true, on: true }); return roomData
+  }
+  setTimeout(async () => { try { roomData ??= await lab.db?.get('kv', 'room') ?? null; sendRoom(); tell() } catch {} }, 1500)
+  // Headphone measurements: AutoEq's public list on GitHub, only read when you search it
+  const AUTOEQ = 'https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/', ask1 = async u => { const r = await fetch(u, { credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw Error(`GitHub answered ${r.status}`); return r.text() }; let phones = null
+  lab.headphones = async q => { phones ??= LOGIC.parseHeadphones(await ask1(AUTOEQ + 'INDEX.md')); return LOGIC.findHeadphones(phones, q) }
+  lab.headphoneEq = x => ask1(AUTOEQ + x.path + '/' + encodeURIComponent(x.name) + '%20ParametricEQ.txt')
+  /** Called for every change Spotify announces. Tells the end of a song from the listener going somewhere else. */
+  function followSlow() {
+    const s = P.PlayerAPI._state, now = Date.now(), then = seen1, dur = length(); seen1 = { uri: s?.item?.uri, pos: raw(), at: now, on: playing() && !s.isBuffering, dur }
+    if (!then || lab.slow.rate >= 1) { if (then?.uri !== seen1.uri) faded = false; return }
+    if (!isSong()) return lab.setSlow(1)
+    const kind = now - mine < 1500 && then.uri === seen1.uri ? 'none' : LOGIC.moveKind({ sameSong: then.uri === seen1.uri, expected: then.pos + (then.on ? now - then.at : 0), actual: seen1.pos, duration: then.dur })
+    if (kind === 'jump') { send({ jumped: 1 }); behind = 0; faded = false; anchor(seen1.pos) } else if (kind === 'next') { faded = true; anchor(seen1.pos - behind) } else if (place.paused !== !playing()) anchor(lab.heard() ?? seen1.pos)
+  }
+
   // ---- a new output device: bring its own settings, never louder than before
   const keep = () => { store.set('audio', { ...lab.audio, bypass: false }); store.set('profiles', lab.profiles); store.set('device', lab.device) }
   function moved(dev) {
@@ -65,6 +142,8 @@
     for (const x of all) if (out.length < 6 && out.every(o => Math.hypot(...o.c.map((v, i) => v - x.c[i])) > 48)) out.push(x)
     return out.map(o => ({ hex: hex(o.c), rgb: o.c, share: o.n / 2304 }))
   }
+  /** The light behind the glass panels: the cover's two strongest colors, or the scheme's own when there is no cover. */
+  function glow() { const st = document.documentElement.style, l = [...lab.palette].sort((a, b) => (Math.max(...b.rgb) - Math.min(...b.rgb)) * b.share ** .3 - (Math.max(...a.rgb) - Math.min(...a.rgb)) * a.share ** .3).slice(0, 2); ['--sig-a', '--sig-b'].forEach((k, i) => l[i] ? st.setProperty(k, l[i].hex) : st.removeProperty(k)) }
   function tint() { accent(); window.dispatchEvent(new Event('signal:tint')) }     // everything that draws with these colors starts over
   function accent() {
     const st = document.documentElement.style, names = ['--spice-button', '--spice-button-active', '--spice-rgb-button']; names.forEach(n => st.removeProperty(n))
@@ -164,15 +243,15 @@
   async function changed() {
     const s = P.PlayerAPI._state, item = s?.item, now = Date.now(), on = !!item && !s.isPaused && !s.isBuffering
     if (since) { heard += Math.min(now - since, left + 1500); since = 0 }
-    clearTimeout(alarm)
+    clearTimeout(alarm); followSlow()
     if (playing() !== was) { was = playing(); send({ playing: was }) }
     if (speed() !== rate) { rate = speed(); if (!lab.keepPitch) lab.resend() }
     const fresh = item?.uri !== uri, first = uri === null
     if (fresh) { uri = item?.uri; heard = 0; logged = false }
     if (on) { since = now; left = Math.max(0, (+s.duration || 6e5) - (+s.positionAsOfTimestamp || 0)) / speed(); if (!logged) alarm = setTimeout(() => { heard += Math.min(Date.now() - since, left + 1500); since = Date.now(); heard >= 29900 ? record() : changed() }, Math.max(50, 30000 - heard)) }
     if (!fresh) return
-    if (!first) lab.reset(); tell(); paintSoon()
-    try { const p = await colours(item); if (uri === item?.uri) { lab.palette = p; tint(); tell() } } catch { lab.palette = []; tint() }
+    recall(); if (!first) lab.reset(); tell(); paintSoon()
+    try { const p = await colours(item); if (uri === item?.uri) { lab.palette = p; glow(); tint(); tell() } } catch { lab.palette = []; glow(); tint() }
   }
   const events = P.PlayerAPI._events ?? P.PlayerAPI.getEvents?.(); events?.addListener('update', changed); changed()
   lab.stop = () => { stopped = true; document.removeEventListener('visibilitychange', seen); window.removeEventListener('signal:colors', tint); events?.removeListener('update', changed); clearTimeout(alarm); clearInterval(dayTimer); unlistenPages(); style.remove(); clearTimeout(firstDay); clearTimeout(retry); ws?.close(); listeners.clear() }

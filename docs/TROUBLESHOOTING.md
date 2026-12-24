@@ -15,6 +15,14 @@
 | The words in the lyrics are early or late | **−** and **+** on the lyrics page. The timing inside a line is an estimate |
 | The lyrics button is missing | **Customize**, player buttons, **Lyrics** |
 | All live graphs went blank | Signal Audio stopped. It restarts by itself within seconds; if not, open it from the Applications folder in your home folder |
+| Slowing a song does nothing | It needs Signal Audio. The popup says if it isn't running or is too old |
+| The next song's title appears early while slowed | Spotify runs a few seconds ahead of what you hear. Normal |
+| DJ: "Not enough of this song has been heard yet" | Loops are made from what has played since the mixer was turned on or the song started. Wait a few beats |
+| DJ: loops or beat matching are off for a song | Spotify has no beat marks for some songs. If they are only shifted, open **Beat grid** and correct them |
+| "Only vocals" leaves traces, or loses some singing | The voice model in macOS is made for speech |
+| Lyrics or the time lag with Studio on | Taking a song apart holds the sound back about a quarter of a second. The time and lyrics follow it |
+| Acoustics is empty | Press **Start** at the top of the page |
+| Text is too small | **Customize > Text in Signal's pages**, or Cmd and + for all of Spotify |
 | Pitch does nothing | **Lab > Status** says whether macOS's pitch unit works, and which step failed if not. Everything else keeps working without it |
 | Not sure what is wrong with the sound | **Lab > Status** lists every part, the sample rates and what is being done to the sound. **Copy report** copies it without device names |
 | "The installation did not finish" | Everything was put back. Fix the reason shown above that line and run it again |

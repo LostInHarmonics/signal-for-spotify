@@ -99,6 +99,27 @@ Order: pitch, preamp, up to 12 EQ bands (Audio EQ Cookbook shapes), crossfeed (t
 
 **EQ files.** Reads AutoEq and Equalizer APO parametric files (PK, PEQ, LS, LSC, LSQ, HS, HSC, HSQ). Other filter types, more than 12 bands and gains over 18 dB are reported, not dropped silently. Graphic EQ files are refused with an explanation. A file's own preamp can lower the sound but not raise it.
 
+## Slower songs
+
+Spotify's player only accepts a speed for podcasts. For songs, the helper keeps what it has heard but not played yet in memory and plays it more slowly (macOS's time-pitch unit, or its varispeed unit when the pitch may fall). Spotify therefore gets ahead. When about 5 seconds are waiting, the page moves Spotify back a few seconds; what repeats is thrown away until the exact sample where the waiting sound ends comes by again, found by correlation, and the two are joined there. On made-up songs the result is identical to the original, sample for sample. If nothing matches well enough, they are joined by time. Slowed music plays 1 dB lower, because stretching can raise peaks.
+
+## DJ mixer
+
+One deck is Spotify; the other plays a loop taken from the last minute, kept in memory while the mixer is on. A loop's end fades into what came before its start, so the seam can't be heard, and at its own tempo it isn't stretched at all. Beats are lined up by Spotify's beat marks, then corrected by comparing when kicks and hats really hit on both decks, if they agree clearly enough. When both songs together would pass full scale, the level is pulled down at once and returns slowly.
+
+## Studio
+
+Order: stems, wow and flutter, 31 bands, middle and sides, tape, room correction, reverse reverb, reverb.
+
+- **Stems.** The voice comes from macOS's AUSoundIsolation unit. The rest is split by median filtering of the spectrum: sudden broadband sounds are drums, steady ones below about 170 Hz bass, everything else instruments. All four at 100% add up to the original exactly, about 260 ms later.
+- **Equalizers** first take off as much as the largest boost adds, so nothing gets louder.
+- **Room correction** is exact convolution with your file (up to 2 seconds), turned down so that no single tone comes out louder than it went in.
+- **Loudness** is compared with the original all the time, and anything reverb adds on top is taken off again.
+
+## Instruments
+
+macOS's sound classifier listens to 3-second windows, half overlapping. Its roughly 300 sounds are grouped into twelve families. Readings are averaged per song and only collected while the song plays unchanged.
+
 ## Messages (local WebSocket)
 
 Port 47613 accepts only Spotify's page (by origin) and port 47614 only programs that send no origin. Both listen on 127.0.0.1 and need the private key.
@@ -109,8 +130,13 @@ Port 47613 accepts only Spotify's page (by origin) and port 47614 only programs 
 | Page | `{watch: true/false}` | Whether meters are on screen. When false, measuring goes on but readings are not sent 25 times a second |
 | Page | `{playing: true/false}` | Whether a song is playing. After 8 seconds of false, the helper lets go of the sound device |
 | Page | `{analysis: {on, scope, sides, fft, window, smooth, average, fall}}` | Which graphs to work out. Off when Lab or the window is hidden |
+| Page | `{slow: {rate, keep}}`, `{moved: seconds}`, `{jumped: 1}` | Slower playback; Spotify was moved back; the listener went elsewhere |
+| Page | `{desk: {...}}`, `{deck: {grab, ago, skip, drop, align, compare}}` | DJ mixer settings; one-time actions |
+| Page | `{studio: {...}}`, `{room: {l, r, rate}}` | Studio settings; a room response as base64 floats |
+| Page | `{hear: true/false}` | Recognize instruments |
 | Page | `{diag: {...}}` | Diagnostic snapshot, up to 2 MB, saved to `~/Library/Application Support/Signal Audio/diagnostics/` (private files, last 20 kept) |
 | Tool | `{key, ask: "diag"}` | Asks the page for a snapshot. Answers: `{saved: time}` or `{error}`. A tool can't change anything |
+| Helper | `{slow}`, `{desk}`, `{studio}`, `{hear}` | State of each, sent when it changes |
 | Helper | adds `v`, `dev`, `gain`, `a`, `mMax`, `sMax`, `clips` | Version, device, boost and loudness match, detailed analysis. Older fields are unchanged |
 
 Older pages work with the new helper, and the new page works with an older helper, with only the basic graphs.
@@ -136,6 +162,10 @@ Measured on this Mac (Apple silicon), as processor time per second of 48 kHz ste
 | Default graphs | 8.7 ms | 0.9% |
 | Heaviest settings | 22 ms | 2.2% |
 | 12 EQ bands, crossfeed and pitch | 4 ms | 0.4% |
+| Taking a song apart | 50 ms, plus the neural engine | 5% |
+| Everything else in Studio at once | 11 ms | 1.1% |
+| DJ mixer with a loop | 1 ms | 0.1% |
+| Recognizing instruments | 6 ms | 0.6% |
 
 ## Running the tests
 

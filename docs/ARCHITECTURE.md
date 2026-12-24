@@ -7,12 +7,16 @@ flowchart LR
     tab["Music DNA tab<br/>src/app"]
     en["Every Noise tab"]
     lab["Lab tab + signal-lab.js"]
-    theme["signal.js, -layout, -colors, -lyrics"]
+    dj["DJ tab<br/>src/dj"]
+    theme["signal.js, -layout, -colors, -lyrics, -speed"]
     worker["Worker<br/>src/worker + src/core"]
     db[("IndexedDB<br/>signal-intelligence")]
     tab --> ext --> worker --> db
     en --> ext
     theme --> ext
+    dj --> ext
+    dj --> lab
+    theme --> lab
     en -. genre lists, read only .-> worker
   end
   worker -- "public profile" --> fm["api.stats.fm"]
@@ -31,6 +35,7 @@ flowchart LR
 | `src/worker` | `api.mjs` answers named requests with plain data; `main.mjs` is the message loop | The only place that opens the database |
 | `src/ext` | Always-loaded service (`window.__sig`): shared state, worker link, all Spotify access | Anything that changes the account is marked and only called from a click |
 | `src/app` | Pages, panels, charts, WebGL views | No calculations beyond display |
+| `src/dj` | The DJ tab. `engine.mjs` runs the decks and stays when you leave the tab, `midi.mjs` reads and answers controllers, `main.mjs` draws | Timing comes from Signal Audio's messages, so it holds when the window is covered. The arithmetic is in `src/core/mix.mjs` |
 
 ## Data
 
@@ -54,7 +59,9 @@ The rule: nothing runs on a clock if something can announce the change.
 | Waveform | The song reaches the next bar | Draws only that bar. Nothing while the window is hidden |
 | Quality chip | A song starts, the window gets focus, the device changes, or every 30 seconds while visible | Writes only when its text changes. It sits inside an element that is watched, so an unneeded write would trigger itself |
 | Play counts on pages | Rows appear | - |
-| Sound helper | A song plays and processing is on, or Lab is open | See Resting in `docs/DSP.md` |
+| DJ tab | Something moves on screen | Draws nothing while paused, hidden or on another tab. A running mix goes on |
+| Song analysis | You started it under Acoustics | Three songs at a time, pausing when Spotify asks |
+| Sound helper | A song plays and processing, Studio, slower playback, the DJ mixer or instrument recognition is on, or Lab is open | See Resting in `docs/DSP.md` |
 | Constellation (patched) | Something moves. While you pan or zoom, the last picture slides along and everything is drawn afresh about 16 times a second | Sleeps, and wakes at once on the pointer, a data change or an animated zoom. See `constellation-fix/loop.js` |
 | Constellation's covers | An item is drawn wide enough to show one (12 points) | Not looked up or downloaded. See `constellation-fix/covers.js` |
 
