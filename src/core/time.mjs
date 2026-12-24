@@ -2,7 +2,6 @@ export const DAY = 864e5
 const pad = n => String(n).padStart(2, '0')
 export const monthKey = t => { const d = new Date(t); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}` }   // storage chunks use UTC so they never move
 export const dayName = n => { const d = new Date(n * DAY); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}` }
-export const dayNumber = name => Date.parse(name + 'T00:00:00Z') / DAY
 
 /** Converts timestamps to local day numbers and hours quickly by remembering when the clock changes. Uses this computer's time zone for all of history. */
 export class LocalClock {
@@ -32,6 +31,8 @@ export class LocalClock {
   hour(t) { return Math.floor((this.local(t) % DAY) / 36e5) }
 }
 
+/** '2024-03-09' as 'Mar 9, 2024'. */
+export const sayDay = s => { const [y, m = 1, d = 1] = s.split('-').map(Number); return new Date(y, m - 1, d).toLocaleDateString('en', { year: 'numeric', month: 'short', day: 'numeric' }) }
 /** Turns a period choice into [from, to). `now` and local calendar rules come from the caller's clock. */
 export function resolvePeriod(p = { kind: 'lifetime' }, now = Date.now()) {
   const d = new Date(now), midnight = (y, m, day) => new Date(y, m, day).getTime(), today = midnight(d.getFullYear(), d.getMonth(), d.getDate()), tomorrow = midnight(d.getFullYear(), d.getMonth(), d.getDate() + 1)
@@ -45,8 +46,8 @@ export function resolvePeriod(p = { kind: 'lifetime' }, now = Date.now()) {
     case '365d': return { from: back(365), to: tomorrow, label: 'Last year' }
     case 'year': return { from: midnight(+p.year, 0, 1), to: midnight(+p.year + 1, 0, 1), label: String(p.year) }
     case 'month': { const [y, m] = parse(p.month); return { from: midnight(y, m, 1), to: midnight(y, m + 1, 1), label: new Date(y, m, 1).toLocaleDateString('en', { month: 'long', year: 'numeric' }) } }
-    case 'day': { const [y, m, day] = parse(p.day); return { from: midnight(y, m, day), to: midnight(y, m, day + 1), label: p.day } }
-    case 'custom': { const a = parse(p.from), b = parse(p.to); return { from: midnight(...a), to: midnight(b[0], b[1], b[2] + 1), label: `${p.from} to ${p.to}` } }
+    case 'day': { const [y, m, day] = parse(p.day); return { from: midnight(y, m, day), to: midnight(y, m, day + 1), label: sayDay(p.day) } }
+    case 'custom': { const a = parse(p.from), b = parse(p.to); return { from: midnight(...a), to: midnight(b[0], b[1], b[2] + 1), label: `${sayDay(p.from)} to ${sayDay(p.to)}` } }
     default: return { from: -Infinity, to: Infinity, label: 'Lifetime' }
   }
 }

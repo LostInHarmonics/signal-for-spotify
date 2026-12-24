@@ -1,49 +1,83 @@
 # Features
 
-**Look and layout.** Eleven color schemes, each light, dark or true black (for OLED screens). Panels are glass, lit by the album's colors, or solid. **Customize** also has larger text for Signal's own pages, moves the tab icons, trims the library, and hides parts of Home, the sidebar and the player bar. Pages rearrange themselves when the window is small or the text is large.
+All of Signal's pages share one sidebar. Open it with the waveform button above your library, or press Cmd + J and type a page's name.
 
-**Slower songs.** Click **1.0×** beside the play controls. Double-click goes back to normal. With **Keep the pitch** off, songs get deeper as they slow down, like a record. Songs can't be sped up, because Spotify only delivers them at normal speed; podcasts use Spotify's own control. [How it works](DSP.md#slower-songs).
+## You
 
-**DJ tab.** Turn the mixer on, load a song on the other deck and press **Mix in**. Signal loops the last beats of the playing song, starts the next one silently, lines up the beats and fades over: as a blend, echo out, filter sweep, reverb wash or a cut on the bar. **Spotify plays one song at a time**, so two full songs never run together. Each deck has loops, eight cue pads, EQ, a filter, four effects, an XY pad and a beat grid you can correct. **Automix** goes on by itself. Names like *Chorus* and *Drop* are estimates from loudness. **Controls** lets you choose keys or connect a MIDI controller, and sends its lights and motor faders back.
+**Overview.** Totals, your most played artists, songs, genres and albums, a heatmap that zooms from all years to five-minute steps, and 28 statistics. Periods from today to lifetime, single years, or any dates, and a comparison between two. Hover a number for its meaning, formula and range; *est* marks an estimate. Export as a web page, CSV or JSON.
 
-**Studio** (Lab). Slowed + reverb with full control of the room, reverse reverb, tape, wow and flutter, stereo width, separate EQ for the middle and the sides, 31 bands, and room correction from a WAV file. **Take the song apart** separates the voice with macOS's own neural model, and splits the rest into drums, bass and instruments by their shape, so those leak into each other a little. **Remember this sound** brings settings back for a song or an artist. **Original** plays the untouched song at the same loudness.
+**Habits.** What you play at night, on weekends or in winter more than at other times. Songs you leave early, how long songs take to stick, how your taste moved between two dates, and the parts of songs you go back to.
 
-**Lyrics.** Click the microphone in the player bar. Each word fills with color as it is due; click a line to jump there, or scroll ahead and it returns by itself. **−** and **+** shift the timing for one song. Spotify usually sends the time of each line only, so the words inside a line are estimated and moved to nearby sounds. The sidebar has a smaller version. Songs without lyrics show their plays, tempo and key there instead.
+**Memory.** Pick a day, month, year or range and see what it was like. **Play it again** queues the original plays in order, your top songs, or a mix. Eras are found automatically; rename them and add notes and pictures.
+
+## Music
+
+**Discover.** Ask in plain words: *20 sad slow songs from 2019 I played at night*. Fixed rules on your Mac read the sentence and show what they understood. Below: songs you are likely to come back to, forgotten favorites, deep cuts, small artists, and ways out of your comfort zone. Every list can be played, queued or saved as a new playlist.
+
+**Songs.** Press **Start** to read Spotify's analyses of your songs, about 0.1 MB each; Spotify has none for some. Then: songs that sound like the playing one, or like one part of it; dynamic range, loudness and punch for songs, artists and albums; different masters of one song; how an album flows; and samples and covers according to MusicBrainz. **Recognize instruments** uses macOS's own sound classifier while music plays. Expect families, not certainty.
+
+**Genres and Genre map.** A table of all genres, milestones from Bronze (10%) to Completionist (100%), paths between genres, blind spots and more. The map shows over 6,000 genres with eight kinds of glow. You add the genre data yourself ([how](INSTALL.md#5-the-genre-map-optional)).
+
+**Connections.** Your artists and genres as a network, galaxy, landscape, river, calendar, world map or timeline. Click a dot for its role; **Path from here** finds the strongest chain to another.
+
+## Sound
+
+These pages need Signal Audio, a small menu bar app that is installed with the rest. Every change fades in, and switching devices never makes the sound suddenly louder. **Hear the original** plays the untouched song at the same loudness.
+
+**Live.** Spectrum, spectrogram or waterfall, stereo picture, loudness (LUFS), true peak and dynamics. [How it measures](DSP.md).
+
+**Equalizer.** Up to 12 bands you drag, or 31 fixed ones. Corrections for your headphones from [AutoEq](https://github.com/jaakkopasanen/AutoEq)'s measurements, room correction from a WAV file, crossfeed, speakers in a room, presets, and settings for each output device.
+
+**Effects.** Speed and pitch, slowed + reverb, tape, stereo width, separate tone for the middle and the sides, spectral freeze. **Take the song apart** separates the voice with macOS's own neural model, and splits the rest into drums, bass and instruments by their shape, so those leak into each other a little. **Remember this sound** brings settings back for a song or an artist.
+
+**Dynamics.** Compressor, limiter, four-band compressor, dynamic equalizer, and delay, level and mono for the channels.
+
+![The steps from the stream to the headphones, light](images/signal-path-light.jpg)
+
+**Signal path.** Every step from the file to your ears with its delay, whether Spotify's output is bit-exact, matching your Mac's output to the music's sample rate, a silent measurement of distortion, and whether every part works.
+
+## Mix
+
+**Decks.** Switch the mixer on, load a song on the other deck and press **Mix in**. Signal loops the last beats of the playing song, starts the next one silently, lines up the beats and fades over: as a blend, echo out, filter sweep, reverb wash or a cut on the bar. **Spotify plays one song at a time**, so two full songs never run together, and decks 3 and 4 hold loops. Each deck has loops, eight cue pads, EQ, a filter, four effects on the beat, an XY pad and a beat grid you can correct. **Rehearse** plays the change-over and brings you back. **Automix** goes on by itself, away from singing where the lyrics are timed. **Headphones** sends the next song to a second output. **Controllers** connects MIDI controllers, with lights and motor faders. Names like *Chorus* and *Drop* are estimates from loudness.
+
+**Set planner.** Choose a source and what matters, then **Make the set**. Hover a percentage to see why two songs fit. Drag, or Alt + arrow keys, to reorder. Draw the energy you want, and see keys on a wheel.
+
+![A workspace with the player, lyrics and a spectrum, dark](images/workspace-dark.jpg)
+
+**Workspace.** A board of panels you choose, move and resize. **Pop out** puts one in its own window that stays on top. The three buttons at the top right switch between boards for listening, sound and mixing. [Plugins](PLUGINS.md) can add panels.
+
+## Setup
+
+**Library check.** Likely duplicates, confirmed by their recording code, forgotten and unavailable songs, similar playlists, and a history of your playlists. The only two actions that change your account show the full list, ask, and can be undone.
+
+**Listening data.** Import, progress, what is known and what is missing, backup and restore.
+
+**System.** What Signal costs in power, processor and memory. Battery care, background jobs, a player in the menu bar, and what you play on Discord (with your own application ID).
+
+**Customize.** Eleven color schemes, each light, dark or true black, glass or solid panels, larger text, the library column, hidden parts of Spotify, your own keys, and plugins.
+
+## In Spotify itself
+
+**Lyrics.** Click the microphone in the player bar. Each word fills with color as it is due; click a line to jump there. **−** and **+** shift the timing for one song. Spotify usually sends the time of each line only, so the words inside a line are estimated. The sidebar has a smaller version.
+
+**Slower songs.** Click **1.0×** beside the play controls; double-click for normal speed. Songs can't be sped up, because Spotify only delivers them at normal speed. [How it works](DSP.md#slower-songs).
 
 **Waveform.** The progress bar is the song's loudness over time. The chip next to the volume shows the real quality, and a dot shows whether something is changing the sound.
 
-**Musical DNA.** Periods from today to lifetime, single years, or any dates. Hover a number for its meaning, formula and range. *est* marks an estimate. Compare two periods, see how the method changes the result, export HTML, CSV or JSON.
+**Artwork.** The cover, a record or the lyrics on the whole screen or in their own window: Cmd + J, *Artwork*.
 
-**When you listen** (Musical DNA). A heatmap that zooms from all years to a year, month, week, or a day in five-minute steps.
-
-**Acoustics.** Press **Start** to read Spotify's analyses of your songs; about 0.1 MB each, and Spotify has none for some. Then: songs that sound like the playing one, by timbre, rhythm, notes and dynamics; rankings of dynamic range, loudness and punch for songs, artists and albums; different masters of one song; and loudness through the years. It compares masters but doesn't judge them. **Recognize instruments** uses macOS's own sound classifier while music plays. Expect families, not certainty: related instruments get mixed up.
-
-**Memory.** Pick a day, month, year or range. **Play it again** queues the original plays in order, your top songs, or a mix. Eras are found automatically; rename them and add notes and pictures.
-
-**Explorer.** Click a node for its role in the network. **Path from here** finds the strongest chain to another. **Adjust** changes size, strength and a "known by" date. Kept views reopen exactly as they were. **Places** needs a one-time lookup at MusicBrainz, which it asks about first.
-
-**Genres.** A sortable table of all genres, milestones from Bronze (10%) to Completionist (100%), the pathfinder, black hole, roulette, blind spots, iceberg and archaeology. The **Every Noise** tab shows the same on the map with eight kinds of glow.
-
-**Discover.** Every list can be played, queued or saved as a new playlist.
-
-**DJ** (Music DNA). Plans sets; the DJ tab plays them. Choose a source and what matters, then **Make the set**. Hover a percentage to see why two songs fit. Drag, or Alt + arrow keys, to reorder. Tempo, key and energy are Spotify's own measurements. Songs analysed under Acoustics are also matched by timbre and rhythm.
-
-**Library.** **Read my library** first. Likely duplicates can be confirmed with their ISRC. The only two actions that change your account (adding to and removing from Liked Songs) show the full list, ask, and can be undone.
-
-**Headphone corrections** (Lab > EQ & pitch). Search [AutoEq](https://github.com/jaakkopasanen/AutoEq)'s measurements by name and use one as an EQ.
-
-**Lab.** Live graphs and sound processing through Signal Audio, a small menu bar app. Every change fades in, and switching devices never makes the sound suddenly louder. [How it measures](DSP.md). The **Status** page shows whether each part of macOS's sound system could be started, with the error number if not, the sample rates in use, and what is being done to the sound right now. It never shows a part as working unless Signal Audio reported it.
+## Keys
 
 | Key | Does |
 |---|---|
 | Cmd + J | Search everything, open pages, run commands |
-| I | Signal path |
+| I | Signal path of the playing song |
 | [ ] \ | Loop start, end, clear |
 | , . | Back or forward 5 seconds |
 | Z | Hide the sidebars |
 | Esc | Close the lyrics page |
 
-In the DJ tab, unless you choose your own under **Controls**:
+On **Decks**, unless you choose your own under **Controllers > Assign keys and controls**:
 
 | Key | Does |
 |---|---|
@@ -52,4 +86,5 @@ In the DJ tab, unless you choose your own under **Controls**:
 | - and = | Halve or double the loop |
 | 1 to 8 | Cues of the playing deck; with Shift, of the next one |
 | Q, P | Bass of deck 1 or 2 off and on |
+| R | Rescue: ends loops and mixes and clears every effect |
 | F | Full screen |

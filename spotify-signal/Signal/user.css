@@ -17,11 +17,12 @@
   --sig-edge: color-mix(in srgb, var(--spice-text) 13%, transparent);
   --sig-shine: inset 0 1px 0 rgba(255,255,255,.09);
   --sig-blur: blur(26px) saturate(1.7);
+  --sig-nav: color-mix(in srgb, var(--spice-text) 3.5%, transparent);                       /* the sidebar: one step apart from the page */
 }
-html.sig-light { --sig-pane: rgba(255,255,255,.5); --sig-card: rgba(255,255,255,.55); --sig-float: color-mix(in srgb, var(--spice-main-elevated) 78%, transparent); --sig-shine: inset 0 1px 0 rgba(255,255,255,.75); --sig-edge: color-mix(in srgb, var(--spice-text) 14%, transparent); }
+html.sig-light { --sig-nav: color-mix(in srgb, var(--spice-text) 4.5%, transparent); --sig-pane: rgba(255,255,255,.5); --sig-card: rgba(255,255,255,.55); --sig-float: color-mix(in srgb, var(--spice-main-elevated) 78%, transparent); --sig-shine: inset 0 1px 0 rgba(255,255,255,.75); --sig-edge: color-mix(in srgb, var(--spice-text) 14%, transparent); }
 /* Solid: the same shapes without see-through. Black: for OLED screens, where black pixels are off. */
 html.sig-plain { --sig-pane: var(--spice-main); --sig-card: var(--spice-card); --sig-float: var(--spice-main-elevated); --sig-solid: var(--spice-main); --sig-blur: none; }
-html.sig-black { --sig-pane: #000; --sig-solid: #000; --sig-card: #0c0c0d; --sig-float: #101012; --sig-blur: none; --sig-shine: none; }
+html.sig-black { --sig-nav: #070708; --sig-pane: #000; --sig-solid: #000; --sig-card: #0c0c0d; --sig-float: #101012; --sig-blur: none; --sig-shine: none; }
 /* Light schemes: Spotify only ships dark, so correct the few colors it fixes itself. */
 html.sig-light { --sig-shadow: 0 16px 44px rgba(var(--spice-rgb-shadow), .2), inset 0 1px 0 rgba(255,255,255,.8); color-scheme: light; }
 html.sig-light.encore-dark-theme, .sig-light .encore-dark-theme, .sig-light .encore-base-set {
@@ -30,19 +31,19 @@ html.sig-light.encore-dark-theme, .sig-light .encore-dark-theme, .sig-light .enc
 }
 /* Album-colored washes become a hint of color, so dark text stays readable on them. */
 .sig-light .main-topBar-background { --background-base: var(--spice-main) !important; }
-.sig-light .main-entityHeader-container > [style*="--background-base"]:empty { opacity: .12; }
-.sig-light .Root__main-view section [style*="--background-base"]:empty:not(.main-topBar-background):not(.main-entityHeader-container > *) { opacity: .1; }
+.sig-light .main-entityHeader-container > [data-sig=wash]:empty { opacity: .12; }
+.sig-light .Root__main-view section [data-sig=wash]:empty:not(.main-topBar-background):not(.main-entityHeader-container > *) { opacity: .1; }
 .sig-light .main-entityHeader-backgroundColor, .sig-light .main-actionBarBackground-background { opacity: .1 !important; }
 /* Songs with a looping video: title and artist sit on it, and it is usually dark. The panel's own title stays put while the video scrolls away, so it keeps its color and gets a light edge. */
 .sig-light .main-nowPlayingView-container:has(.main-actionBar-ActionBarContainer video) .main-trackInfo-overlay * { text-shadow: 0 0 2px var(--spice-main), 0 0 5px var(--spice-main), 0 0 9px var(--spice-main); }
 .sig-light .main-nowPlayingView-container .main-actionBar-ActionBarContainer:has(video) .main-trackInfo-overlay * { color: #fff !important; text-shadow: 0 0 3px #000a, 0 1px 14px #000c; }
 .sig-light .main-entityHeader-metaData { --text-subdued: var(--spice-subtext) !important; }
 /* Places that stay dark or photographic keep white text: artist photos, lyrics, browse cards. */
-.sig-light [data-testid="artist-page"] .main-entityHeader-container:not(:has([style*="--background-base"])), .sig-light [style*="--lyrics-color-background"], .sig-light .main-nowPlayingView-container [style*="background-image: linear-gradient(rgba(0, 0, 0"], .sig-light .Root__main-view a > [style*="background-color: rgb"] {
+.sig-light [data-testid="artist-page"] .main-entityHeader-container:not([data-sig=wash]), .sig-light [data-sig=dark] {
   --spice-text: #fff; --spice-subtext: #ffffffd9; --text-base: #fff; --text-subdued: #ffffffd9; --essential-base: #fff; --essential-subdued: #ffffffd9; color: #fff; }
-.sig-light [data-testid="artist-page"] .main-entityHeader-container:not(:has([style*="--background-base"])) { text-shadow: 0 0 3px #000a, 0 1px 14px #000c; }
-.sig-light [data-testid="artist-page"] .main-entityHeader-container:not(:has([style*="--background-base"])) [data-fm-head]::after { color: #fff !important; text-shadow: inherit !important; }
-.sig-light [style*="--lyrics-color-background"] .encore-inverted-light-set { --background-base: #fff; --background-highlight: #f0f0f0; --text-base: #000; }
+.sig-light [data-testid="artist-page"] .main-entityHeader-container:not([data-sig=wash]) { text-shadow: 0 0 3px #000a, 0 1px 14px #000c; }
+.sig-light [data-testid="artist-page"] .main-entityHeader-container:not([data-sig=wash]) [data-fm-head]::after { color: #fff !important; text-shadow: inherit !important; }
+.sig-light [data-sig=dark] .encore-inverted-light-set { --background-base: #fff; --background-highlight: #f0f0f0; --text-base: #000; }
 /* Wide black glows were made for a black background. */
 .sig-light { --entity-image-box-shadow: none; } .sig-light .main-yourLibraryX-libraryRootlist *, .sig-light .Root__right-sidebar .main-trackList-trackListRow * { --entity-image-box-shadow: none; }
 .sig-light [data-shelf] { --carousel-start-chevron-gradient: var(--spice-main) !important; --carousel-end-chevron-gradient: var(--spice-main) !important; }
@@ -70,10 +71,10 @@ body, .Root, .Root__top-container { min-width: 0 !important; }     /* Spotify st
 
 /* Remove the colour wash behind Home; album and playlist headers keep theirs, dimmed. */
 .main-home-homeHeader { background: transparent !important; } .main-home-filterChipsSection { background: var(--sig-solid) !important; background-image: none !important; box-shadow: none !important; }
-.Root__main-view main:has([data-testid="home-page"]) > div > div[style*="background-color"]:first-child { background: none !important; }
+.Root__main-view main > div > div[data-sig=home]:first-child { background: none !important; }
 .main-entityHeader-backgroundColor, .main-actionBarBackground-background { opacity: .28 !important; }
-.main-entityHeader-container > [style*="--background-base"]:empty { opacity: .4; }
-.Root__main-view section [style*="--background-base"]:empty:not(.main-topBar-background):not(.main-entityHeader-container > *) { opacity: .28; }
+.main-entityHeader-container > [data-sig=wash]:empty { opacity: .4; }
+.Root__main-view section [data-sig=wash]:empty:not(.main-topBar-background):not(.main-entityHeader-container > *) { opacity: .28; }
 
 /* Soft corners. */
 .main-image-image:not([class*="ircular"]), .cover-art, .main-card-card, .main-cardImage-imageWrapper, .main-shortcutCard, .view-homeShortcutsGrid-shortcut,
@@ -102,17 +103,24 @@ body, .Root, .Root__top-container { min-width: 0 !important; }     /* Spotify st
 :where(.dna-root, .lab-root, .dj-root, .en-root, #sig-custom, #sig-panel, #sig-speed) small { font-size: 13px; }
 :is(#sig-custom, #sig-panel, #sig-palette, #sig-speed, .dna-dialog, .dna-tip, .dna-menu, .en-drop, .en-card, #sig-toast) { background: var(--sig-float) !important; border: 1px solid var(--sig-edge) !important; border-radius: 16px !important; box-shadow: var(--sig-shadow) !important; -webkit-backdrop-filter: var(--sig-blur); backdrop-filter: var(--sig-blur); }
 :is(.dna-tip, .en-drop, #sig-toast) { border-radius: 11px !important; }
-html :is(.dna-panel, .lab-card) { background: var(--sig-card) !important; border: 1px solid var(--sig-edge) !important; border-radius: 14px; box-shadow: var(--sig-shine); }
+html :is(.dna-panel, .lab-card) { background: var(--sig-card) !important; border: 1px solid color-mix(in srgb, var(--sig-edge) 55%, transparent) !important; border-radius: 14px; box-shadow: none; }
 html :is(.dna-btn, .dna-select, .lab-btn, .en-btn, .en-select, .sig-btn, .dj-btn, .dj-root select, .lab-root select, .lab-root input:not([type=range]):not([type=checkbox]), .en-search input, .dj-find input, .sig-schemes button) { background: var(--sig-field); border-color: transparent; border-radius: var(--sig-r-s); transition: background-color .15s; }
 html :is(.dna-btn, .lab-btn, .en-btn, .sig-btn, .dj-btn, .sig-schemes button):hover:not(:disabled) { background: var(--sig-field-hover); border-color: transparent; color: var(--spice-text); }
 html :is(.dna-btn, .lab-btn, .en-btn, .sig-btn, .dj-btn)[aria-pressed=true] { background: color-mix(in srgb, var(--spice-button) 20%, transparent); border-color: color-mix(in srgb, var(--spice-button) 55%, transparent); color: var(--spice-button); }
 html :is(.dna-btn.is-main, .en-main, .dj-btn.is-main, .lab-btn.is-main) { background: var(--spice-button) !important; color: var(--spice-main) !important; } :is(.dna-btn.is-main, .en-main, .dj-btn.is-main, .lab-btn.is-main):hover:not(:disabled) { background: var(--spice-button-active) !important; }
 #sig-chip { background: var(--sig-field) !important; border-color: transparent !important; border-radius: var(--sig-r-s) !important; } #sig-chip:hover, #sig-chip[aria-expanded=true] { background: var(--sig-field-hover) !important; }
-/* Page tabs are one rounded strip, like a segmented control. */
-html :is(.dna-tabs, .lab-tabs) { display: flex; flex-wrap: wrap; gap: 3px; margin: 10px 12px 4px; padding: 4px !important; border: 0 !important; border-radius: 13px; background: var(--sig-card); box-shadow: inset 0 0 0 1px var(--sig-edge); }
-html :is(.dna-tabs, .lab-tabs) button { padding: 7px 13px !important; border: 0 !important; border-radius: 10px; font-size: 14px; color: var(--spice-subtext); background: none; } :is(.dna-tabs, .lab-tabs) button:hover { color: var(--spice-text); background: var(--sig-field); }
-html :is(.dna-tabs, .lab-tabs) :is([aria-current=page], [aria-current=true], [aria-selected=true], .is-on) { color: var(--spice-text) !important; background: color-mix(in srgb, var(--spice-button) 24%, transparent) !important; font-weight: 600; box-shadow: var(--sig-shine); }
-.dna-bar1 { background: transparent !important; border: 0 !important; position: static !important; }
+/* A page's name, with its own controls on the same line. */
+.sig-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-height: 40px; padding: 14px 20px 10px; } .sig-head h1 { flex: none; margin: 0; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+.sig-acts { flex: 1 1 300px; min-width: 0; } .sig-acts > *, .sig-head > :is(.lab-bar, .lab-helper, .en-bar) { flex: 1 1 300px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 !important; padding: 0 !important; border: 0 !important; }
+/* Switches, segmented controls and number tiles look the same everywhere. */
+:is(.dna-toggle, .lab-sw) { gap: 10px !important; min-height: 30px; } :is(.dna-toggle, .lab-sw) i { flex: none; position: relative; width: 36px !important; height: 21px !important; border-radius: 99px !important; background: color-mix(in srgb, var(--spice-text) 24%, transparent) !important; transition: background-color .18s; }
+:is(.dna-toggle, .lab-sw) i::after { left: 2px !important; top: 2px !important; width: 17px !important; height: 17px !important; border-radius: 50%; background: #fff !important; box-shadow: 0 1px 3px #0005; transition: transform .18s; } :is(.dna-toggle, .lab-sw)[aria-checked=true] i { background: var(--spice-button) !important; } :is(.dna-toggle, .lab-sw)[aria-checked=true] i::after { left: 2px !important; transform: translateX(15px); }
+:root { --sig-raised: color-mix(in srgb, var(--spice-text) 20%, var(--spice-main)); } html.sig-light { --sig-raised: #fff; }
+html :is(.dna-seg, .lab-seg, .sig-seg) { gap: 2px; padding: 2px; border: 0 !important; border-radius: 10px !important; background: var(--sig-field); overflow: visible; } html :is(.dna-seg, .lab-seg, .sig-seg) button { min-height: 26px; margin: 0; padding: 0 11px; border-radius: 8px !important; color: var(--spice-subtext); } html :is(.dna-seg, .lab-seg, .sig-seg) button:hover { color: var(--spice-text); }
+html :is(.dna-seg, .lab-seg, .sig-seg) button[aria-pressed=true] { background: var(--sig-raised) !important; color: var(--spice-text) !important; font-weight: 600; box-shadow: 0 1px 3px #0003; }
+html .dna-metrics { gap: 14px 18px; margin: 4px 0 10px; padding: 0; } html .dna-metric { padding: 0; box-shadow: none; } html .dna-metric:hover { background: none; } html :is(.dna-metric b, .dna-hero b, .dna-big, .dna-levels b, .lab-tile b) { font-family: inherit; font-variant-numeric: tabular-nums; letter-spacing: -.01em; } html .dna-metric b { font-size: 20px; font-weight: 650; line-height: 1.3; } html .dna-hero b { font-size: 24px; font-weight: 700; }
+html .dna-panel > header { min-height: 38px; } html .dna-panel .dna-fold { font-size: 15px !important; padding: 8px 4px 8px 0; } html .dna-body { padding: 0 16px 14px 16px; } .dna-more { opacity: .55; } .dna-panel:hover .dna-more, .dna-more:focus-visible { opacity: 1; }
+html :is(.dna-row, .dna-set li, .lab-item, .dj-row) { border-bottom-color: color-mix(in srgb, var(--spice-text) 6%, transparent); border-radius: 8px; } html :is(.dna-btn, .lab-btn, .en-btn, .dj-btn, .dna-select, .lab-root select, .dj-root select) { min-height: 30px; } html :is(.dna-btn, .lab-btn, .en-btn, .dj-btn).is-quiet { background: none; }
 #sig-tabs { border: 0 !important; gap: 3px !important; padding: 7px !important; } #sig-tabs button { border-radius: 10px !important; } #sig-tabs .is-on { box-shadow: none !important; background: color-mix(in srgb, var(--spice-button) 22%, transparent) !important; }
 .sig-sw { width: 38px !important; height: 22px !important; padding: 2px !important; border-radius: 99px !important; } .sig-sw::after { width: 18px !important; height: 18px !important; border-radius: 99px; background: #fff !important; box-shadow: 0 1px 3px #0005; } .sig-sw[aria-checked=true]::after { transform: translateX(16px) !important; }
 .sig-seg { border-radius: 10px !important; overflow: hidden; background: var(--sig-field); border: 0 !important; } .sig-seg button { border-radius: 8px; margin: 2px; }

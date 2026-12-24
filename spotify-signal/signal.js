@@ -264,16 +264,25 @@
   const go = uri => { const [, type, id] = uri?.split(':') ?? []; if (id) P.History.push(`/${type}/${id}`) }
   const meta = () => state().item?.metadata ?? {}
   const COMMANDS = [
-    ['Show signal path', 'I', () => togglePanel(true)], ['Switch processing off', 'Audio', cleanPath], ['Restore previous processing', 'Audio', restorePath],
-    ['Set loop start', '[', () => mark('a')], ['Set loop end', ']', () => mark('b')], ['Clear loop', '\\', () => unloop()],
-    ['Customize', 'View', () => window.__layout?.toggle(true)], ['Switch light or dark', 'Colors', () => { const C = window.__colors; C.set({ mode: C.light() ? 'dark' : 'light' }) }], ...(window.__colors?.list ?? []).map(p => [`Colors: ${p.name}`, 'Colors', () => window.__colors.set({ scheme: p.id })]), ['Toggle focus view', 'Z', () => focusView()], ['Toggle waveform', 'View', () => { store.set('wave', !store.get('wave', true)); follow() }],
-    ...[['Musical DNA', 'dna'], ['Memory', 'memory'], ['Explorer', 'explorer'], ['Genres', 'genres'], ['Discover', 'discover'], ['DJ', 'dj'], ['Library', 'library'], ['Data', 'data'], ['Console', 'console']].map(([n, page]) => [`Music DNA: ${n}`, 'Open', () => openDna(page)]),
+    ['Show signal path', 'Audio', () => togglePanel()], ['Switch processing off', 'Audio', cleanPath], ['Restore previous processing', 'Audio', restorePath],
+    ['Set loop start', 'Loop', () => mark('a')], ['Set loop end', 'Loop', () => mark('b')], ['Clear loop', 'Loop', () => unloop()], ['Back 5 seconds', 'Play', () => seek(position() - 5000)], ['Ahead 5 seconds', 'Play', () => seek(position() + 5000)],
+    ['Customize', 'View', () => window.__layout?.toggle(true)], ['Switch light or dark', 'Colors', () => { const C = window.__colors; C.set({ mode: C.light() ? 'dark' : 'light' }) }], ...(window.__colors?.list ?? []).map(p => [`Colors: ${p.name}`, 'Colors', () => window.__colors.set({ scheme: p.id })]), ['Toggle focus view', 'View', () => focusView()], ['Toggle waveform', 'View', () => { store.set('wave', !store.get('wave', true)); follow() }],
     ['Go to this album', 'Track', () => go(meta().album_uri)], ['Go to this artist', 'Track', () => go(meta().artist_uri)],
     ['Copy track link', 'Track', async () => { const [, t, id] = state().item?.uri?.split(':') ?? []; await P.ClipboardAPI.copy(`https://open.spotify.com/${t}/${id}`); toast('Link copied') }],
     ['Open Liked Songs', 'Go', () => P.History.push('/collection/tracks')], ['Open queue', 'Go', () => P.History.push('/queue')], ['Open audio settings', 'Go', () => P.History.push('/preferences')],
   ]
+  // Workspaces and plugins add their own. Every command can have a key; yours win over the ones that come with it.
+  const added = new Map(), HOTKEYS = { 'Show signal path': 'i', 'Set loop start': '[', 'Set loop end': ']', 'Clear loop': '\\', 'Back 5 seconds': ',', 'Ahead 5 seconds': '.', 'Toggle focus view': 'z' }
+  const everything = () => [...COMMANDS, ...[...added.values()].flat()], keyOf = name => (store.get('keys', {})[name] ?? HOTKEYS[name] ?? everything().find(c => c[0] === name)?.[3] ?? '')
+  const commands = {
+    all: () => everything().map(([name, hint, run]) => ({ name, hint, run, key: keyOf(name) })), key: keyOf,
+    /** list: [[name, group, run, key?]]. Returns a function that takes them out again. */
+    add(owner, list) { added.set(owner, list); return () => added.delete(owner) },
+    /** One key belongs to one command: whoever had it before loses it. null goes back to the original key. */
+    setKey(name, key) { const k = { ...store.get('keys', {}) }; if (key === null) delete k[name]; else { if (key) for (const c of everything()) if (c[0] !== name && keyOf(c[0]) === key) k[c[0]] = ''; k[name] = key } store.set('keys', k) },
+  }
   /** Opens a Music DNA page, whether or not that tab is already showing. */
-  function openDna(page, args) { if (document.querySelector('.dna-root')) return dispatchEvent(new CustomEvent('signal:go', { detail: { page, args } })); window.__dnaGo = { page, args }; P.History.push('/dna') }
+  function openDna(page, args) { if (P.History.location?.pathname === '/dna') return dispatchEvent(new CustomEvent('signal:go', { detail: { page, args } })); window.__dnaGo = { page, args }; P.History.push('/dna') }
   function focusView() { const on = document.body.classList.toggle('sig-focus'); store.set('focus', on) }
   const flat = (items, out = []) => { for (const i of items ?? []) i.type === 'folder' ? flat(i.items, out) : i.uri && i.name && out.push(i); return out }
   function score(name, q) { const n = name.toLowerCase(), i = n.indexOf(q); if (i === 0) return 3; if (i > 0) return n[i - 1] === ' ' ? 2.5 : 2; let k = 0; for (const c of n) if (c === q[k]) k++; return k === q.length && q.length > 2 ? 1 : 0 }
@@ -284,7 +293,7 @@
     const list = h('ul', { role: 'listbox', id: 'sig-list' }), input = h('input', { type: 'text', placeholder: 'Jump to a playlist, artist or song, or run a command', 'aria-label': 'Command palette', 'aria-controls': 'sig-list', spellcheck: false })
     const me = palette = h('div', { id: 'sig-palette', role: 'dialog', 'aria-label': 'Command palette' }, input, list)
     document.body.append(me); input.focus()
-    let entries = COMMANDS.map(([name, hint, run]) => ({ name, hint, run })), shown = [], at = 0, found = []
+    let entries = commands.all().map(({ name, hint, run, key }) => ({ name, hint: key ? `${hint} · ${key.toUpperCase()}` : hint, run })), shown = [], at = 0, found = []
     const run = (e, play) => { togglePalette(false); if (play && e.uri) P.PlayerAPI.play({ uri: e.uri }, {}, {}); else Promise.resolve(e.run()).catch(() => toast('That didn’t work')) }
     const render = () => {
       const q = input.value.trim().toLowerCase()
@@ -319,8 +328,8 @@
     const t = e.target
     if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || t?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t?.tagName) && t.type !== 'range') return
     if (e.key === 'Escape' && panel) { togglePanel(false); return }
-    const act = { '[': () => mark('a'), ']': () => mark('b'), '\\': () => unloop(), ',': () => seek(position() - 5000), '.': () => seek(position() + 5000), i: () => togglePanel(), z: focusView }[e.key]
-    if (act) { e.preventDefault(); e.stopPropagation(); act() }
+    if (e.key.length !== 1 || e.repeat && !/^[,.]$/.test(e.key)) return; const k = e.key.toLowerCase(), act = everything().find(c => keyOf(c[0]) === k)
+    if (act) { e.preventDefault(); e.stopPropagation(); Promise.resolve(act[2]()).catch(() => toast('That didn’t work')) }
   }
   window.addEventListener('keydown', onKey, true)
   const recolor = () => { painted = ''; follow() }; window.addEventListener('signal:colors', recolor); window.addEventListener('signal:tint', recolor)
@@ -348,7 +357,7 @@
   document.addEventListener('visibilitychange', onView); window.addEventListener('focus', onFocus); window.addEventListener('signal:wave', follow); navigator.mediaDevices?.addEventListener?.('devicechange', onFocus); watchPath()
   const onLeave = () => { account(); save() }; window.addEventListener('beforeunload', onLeave)
   if (store.get('focus', false)) document.body.classList.add('sig-focus')
-  window.__signal = { loop, position, summary, facts: () => facts, path: () => path, verdict, togglePanel, togglePalette, bins,
+  window.__signal = { settings: () => { readPath(); return { volume: path.volume, normalize: !!path.stages.norm, crossfade: !!path.stages.xfade, automix: !!path.stages.mix, eq: !!path.stages.eq && !path.flat, rate: +state().playbackQuality?.playingSampleRateHz || null } }, commands, toast, loop, position, summary, facts: () => facts, path: () => path, verdict, togglePanel, togglePalette, bins,
     stop() { clearTimeout(tick); clearTimeout(barWait); clearInterval(slow); clearInterval(panelTimer); events?.removeListener('update', onPlayer); barWatch.disconnect(); barSize.disconnect(); onLeave(); document.removeEventListener('visibilitychange', onView); window.removeEventListener('focus', onFocus); window.removeEventListener('signal:wave', follow); navigator.mediaDevices?.removeEventListener?.('devicechange', onFocus); window.removeEventListener('signal:colors', recolor); window.removeEventListener('signal:tint', recolor); window.removeEventListener('keydown', onKey, true); window.removeEventListener('beforeunload', onLeave); togglePanel(false); togglePalette(false); for (const e of [style, chip, canvas]) e.remove(); document.body.classList.remove('sig-on', 'sig-wave-on', 'sig-focus') } }
   await refresh(); onPlayer()
 })()

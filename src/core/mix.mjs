@@ -88,3 +88,35 @@ export function fixGrid(beats, bars, { shift = 0, scale = 1, first = null } = {}
   let b = beats; if (scale === 2) b = beats.flatMap((t, i) => i + 1 < beats.length ? [t, (t + beats[i + 1]) / 2] : [t]); if (scale === 0.5) { const at = bars.length ? Math.max(0, nearestBeat(beats, bars[0]) ?? 0) % 2 : 0; b = beats.filter((_, i) => i % 2 === at) }
   b = b.map(t => t + shift); const r = first === null && scale === 1 ? bars.map(t => t + shift) : b.filter((_, i) => i % 4 === (((first ?? 0) % 4) + 4) % 4); return { beats: b, bars: r }
 }
+
+// ---------- singing. Known only from lyrics with times, so a song without them is "not known", never "no singing"
+/** Stretches with singing: [[from, to]] in seconds. Lines closer than `gap` belong together; a line is never taken to last longer than `most`. */
+export function vocalSpans(lines, { gap = 2.5, most = 7 } = {}) {
+  const l = (lines ?? []).filter(x => x.words && x.words !== '♪').map(x => x.t).sort((a, b) => a - b), all = (lines ?? []).map(x => x.t).sort((a, b) => a - b), out = []; if (!l.length) return null
+  for (const t of l) { const next = all.find(x => x > t + 0.05) ?? Infinity, end = Math.min(next, t + most); out.length && t - out.at(-1)[1] < gap ? out.at(-1)[1] = Math.max(end, out.at(-1)[1]) : out.push([t, end]) } return out
+}
+export const sungIn = (spans, a, b) => spans?.reduce((s, [x, y]) => s + Math.max(0, Math.min(b, y) - Math.max(a, x)), 0) ?? null
+/** The last `count` beats before now without singing, looking back at most `back` loops; null when singing isn't known or never stops. */
+export function quietLoop(beats, bars, spans, now, count, back = 6) { if (!spans) return null; let t = now; for (let k = 0; k < back; k++) { const l = lastBeats(beats, bars, t, count); if (!l) return null; if (sungIn(spans, l.start, l.end) < 0.15) return l; t = l.start + 0.01 } return null }
+/**
+ * Where a song should come in so that nobody sings over the leaving song during `seconds` of mixing: on a bar line, as close to `want` as possible.
+ * Returns { t, sung }: `sung` is how much singing is left in it, null when that isn't known.
+ */
+export function quietEntry(bars, spans, want, seconds, { reach = 45 } = {}) { if (!spans || !bars?.length) return { t: want, sung: null }; let best = { t: want, sung: sungIn(spans, want, want + seconds) }, cost = best.sung; for (const b of bars) { if (b > want + reach) break; if (b < want - reach) continue; const s = sungIn(spans, b, b + seconds), c = s + Math.abs(b - want) * 0.04; if (c < cost - 1e-9) { cost = c; best = { t: b, sung: s } } } return best }
+
+/** Everything about the next mix, before it happens: times, tempo, key and singing. `a` leaves, `b` arrives. */
+export function planMix(a, b, { now = 0, beats = 16, hold = 4, arrange = true, sync = true, matchKey = true, voices = true, tempo = 1 } = {}) {
+  const long = (a.song?.d ?? 0) / 1000, lead = mixLead(markedBpm(a.beats, now) ?? a.song?.bpm, beats), out = Math.max(now, arrange ? wayOut(a.parts, long, lead) ?? long - lead : long - lead), entry0 = b.entry ?? wayIn(b), bpmA = markedBpm(a.beats, out) ?? a.song?.bpm ?? null, bpmB = (markedBpm(b.beats, entry0) ?? b.song?.bpm ?? null), seconds = bpmB ? beats * 60 / (bpmB * tempo) : beats / 2
+  const e = voices && b.entry === null ? quietEntry(b.bars, b.vocals, entry0, seconds) : { t: entry0, sung: sungIn(b.vocals, entry0, entry0 + seconds) }, loop = lastBeats(a.beats, a.bars, out, hold), quiet = voices ? quietLoop(a.beats, a.bars, a.vocals, out, hold) : null, r = sync ? matchRate(bpmA, bpmB ? bpmB * tempo : null) : null
+  return { out, entry: e.t, seconds, bpmA, bpmB, rate: r, shift: matchKey ? keyShift(a.song, b.song) : 0, codeA: a.song?.code ?? null, codeB: b.song?.code ?? null, loop: quiet ?? loop, loopSung: a.vocals ? sungIn(a.vocals, (quiet ?? loop)?.start ?? 0, (quiet ?? loop)?.end ?? 0) : null, sung: e.sung, clash: a.vocals && b.vocals ? (sungIn(a.vocals, (quiet ?? loop)?.start ?? 0, (quiet ?? loop)?.end ?? 0) > 0.3 && e.sung > 0.3) : null }
+}
+/** Seconds until the next beat or bar from beat position `at` (counted in beats, `inBar` 0-3). */
+export function untilBeat(at, bpm, every = 1, inBar = 0) { if (at === null || !(bpm > 0)) return 0; const into = every === 1 ? at % 1 : (inBar + at % 1) % every, left = every - into; return (left < 0.04 ? left + every : left) * 60 / bpm }
+
+/** Splits what was played into sets (a break of `gap` ends one) and adds times counted from each set's start. */
+export function toSets(history, gap = 45 * 6e4) { const out = []; for (const x of history) { const l = out.at(-1), last = l?.songs.at(-1); if (!l || x.at - last.at > gap + (last.d ?? 0)) out.push({ start: x.at, songs: [] }); const s = out.at(-1); s.songs.push({ ...x, offset: x.at - s.start }) } return out }
+const two = n => String(Math.floor(n)).padStart(2, '0')
+export const stamp = ms => ms >= 36e5 ? `${Math.floor(ms / 36e5)}:${two(ms / 6e4 % 60)}:${two(ms / 1000 % 60)}` : `${two(ms / 6e4)}:${two(ms / 1000 % 60)}`
+/** A track list as people post it, and as a cue sheet other programs read. */
+export const trackList = set => set.songs.map((x, i) => `${stamp(x.offset)} ${x.a} – ${x.n}${i && x.mix ? ` (${STYLES[x.mix.style] ?? x.mix.style}, ${x.mix.beats} beats)` : ''}`).join('\n')
+export function cueSheet(set, title) { const q = s => `"${String(s ?? '').replace(/"/g, "'")}"`, t = ms => `${two(ms / 6e4)}:${two(ms / 1000 % 60)}:${two(ms % 1000 / 1000 * 75)}`; return [`TITLE ${q(title)}`, `FILE "set.wav" WAVE`, ...set.songs.flatMap((x, i) => [`  TRACK ${two(i + 1)} AUDIO`, `    TITLE ${q(x.n)}`, `    PERFORMER ${q(x.a)}`, `    INDEX 01 ${t(x.offset)}`])].join('\n') + '\n' }

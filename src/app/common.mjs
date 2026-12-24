@@ -1,4 +1,5 @@
 import { put, h, button, select, promptBox, toast, note, num } from './ui.mjs'
+import { sayDay } from '../core/time.mjs'
 
 export const sig = () => window.__sig
 export const call = (method, params, o) => sig().call(method, params, o)
@@ -7,7 +8,7 @@ export const uriOf = x => x?.id ? `spotify:track:${x.id}` : null
 /** Period choice shared by the pages. onpick gets { kind, ... }. */
 export function periodPicker(value, onpick, { years = [], kinds = ['today', '7d', '30d', '90d', '365d', 'lifetime'] } = {}) {
   const names = { today: 'Today', '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', '365d': 'Last year', lifetime: 'Lifetime' }, id = p => p.kind === 'year' ? 'y' + p.year : p.kind === 'month' ? 'm' : p.kind === 'day' ? 'd' : p.kind
-  const box = h('span.dna-period'), draw = v => { const extra = v.kind === 'custom' ? [['custom', `${v.from} to ${v.to}`]] : v.kind === 'month' ? [['m', v.month]] : v.kind === 'day' ? [['d', v.day]] : []; put(box, select('Period', [...kinds.map(k => [k, names[k]]), ...years.map(y => ['y' + y, String(y)]), ...extra, ['pick', 'Choose dates…']], id(v), async x => {
+  const box = h('span.dna-period'), draw = v => { const extra = v.kind === 'custom' ? [['custom', `${sayDay(v.from)} to ${sayDay(v.to)}`]] : v.kind === 'month' ? [['m', new Date(v.month + '-02').toLocaleDateString('en', { month: 'long', year: 'numeric' })]] : v.kind === 'day' ? [['d', sayDay(v.day)]] : []; put(box, select('Period', [...kinds.map(k => [k, names[k]]), ...years.map(y => ['y' + y, String(y)]), ...extra, ['pick', 'Choose dates…']], id(v), async x => {
     if (x === 'pick') { const today = new Date().toLocaleDateString('sv'), r = await promptBox('Choose dates', [{ label: 'From', type: 'date', value: v.from ?? today }, { label: 'To', type: 'date', value: v.to ?? today }], 'Use these dates'); if (!r || !r[0] || !r[1]) return draw(v); const [a, b] = r[0] <= r[1] ? r : [r[1], r[0]]; return go({ kind: 'custom', from: a, to: b }) }
     go(x[0] === 'y' ? { kind: 'year', year: +x.slice(1) } : { kind: x })
   })) }, go = v => { draw(v); onpick(v) }

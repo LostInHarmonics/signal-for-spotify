@@ -1,5 +1,38 @@
 # Changes
 
+## 2.2.0-beta.1
+
+**One Signal instead of five tabs**
+
+- All pages share one sidebar: You, Music, Sound, Mix and Setup. Pages that did the same thing were merged, and every page has one plain name
+- One button above the library instead of five. **Customize** can split them again
+- Calmer pages: controls on the title's line, settings of the decks in menus, the same switches and buttons everywhere, and diagnostics folded away
+- Spotify's own Home page keeps Spotify's layout
+
+**New**
+
+- **Workspace**: a board of panels you choose, move, resize and pop out into a window that stays on top. Boards for listening, sound and mixing
+- **Dynamics**: compressor, limiter, four bands, dynamic equalizer, channel delay and level, mono check
+- **Signal path**: every step with its delay, a check whether Spotify's output is bit-exact, matching the output's sample rate, and a silent measurement of distortion
+- **Habits**: what belongs to a time of day, weekend or season, songs you leave early, how long songs take to stick, and how your taste moved
+- **Ask your library** in plain words, songs you are likely to come back to, parts of songs, chords, samples and covers, and how an album flows
+- **Decks**: loops on decks 3 and 4, effects on the beat, slip, rescue, rehearsal, mixes that avoid singing, listening ahead on headphones, MIDI clock, controller profiles, set history
+- Speakers in a room, spectral freeze, and voices that stay natural when the pitch changes
+- Artwork mode, a menu bar player, what you play on Discord, your own keys, and [plugins](docs/PLUGINS.md)
+- **System**: what Signal costs, battery care, and background jobs you can switch off
+
+**Lighter**
+
+- The Effects page needs about a twentieth of the power it did, and the decks about a tenth. Nothing of Signal runs while the music is paused
+- Graphs slow down on battery, in Low Power Mode, when the Mac is hot, and while you use another app
+- Pages no longer leave parts of themselves in memory
+
+**Fixed**
+
+- Rehearsing returns to the playlist it came from, not just the song
+- The Overview's lists were squeezed in medium-sized windows
+- The installer asks you to pause first instead of cutting the music off
+
 ## 2.1.0-beta.1
 
 - **DJ tab**: two decks, loops, eight cue pads, effects, XY pads, five mix styles, key matching, beat grid correction, Automix, set history, your own keys, and MIDI controllers with lights and motor faders

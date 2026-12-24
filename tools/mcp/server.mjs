@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Read-only diagnostics for local tools, over the Model Context Protocol (stdio). It can look at Signal's redacted snapshots and nothing else:
- * no playback, no library, no history, no settings. "Let local tools read diagnostics" must be on in Signal's Console for fresh snapshots.
+ * no playback, no library, no history, no settings. "Let developer tools on this Mac read diagnostics" must be on on Signal's System page for fresh snapshots.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -16,14 +16,14 @@ const files = () => { try { return fs.readdirSync(DIR).filter(f => f.endsWith('.
 function read(name = 'latest') {
   const f = name === 'latest' ? 'latest.json' : files().find(x => x === name || x === name + '.json')
   if (!f) fail('There is no snapshot with that name')
-  let j; try { j = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')) } catch { fail(name === 'latest' ? 'No snapshot has been saved yet. Turn on “Let local tools read diagnostics” in Signal’s Console, then refresh.' : 'That snapshot can’t be read') }
+  let j; try { j = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')) } catch { fail(name === 'latest' ? 'No snapshot has been saved yet. Turn on “Let developer tools on this Mac read diagnostics” on Signal’s System page, then refresh.' : 'That snapshot can’t be read') }
   if (j.kind !== 'signal-diagnostics') fail('That file is not a Signal snapshot')
   if (j.version > DIAG_VERSION) fail(`This snapshot uses a newer format (${j.version})`)
   return redact(j, { depth: 8 })          // it was redacted before it was saved; once more costs nothing
 }
 const refresh = () => new Promise((ok, no) => {
   let key; try { key = fs.readFileSync(path.join(HOME, 'key'), 'utf8').trim() } catch { return no(Error('Signal Audio isn’t installed')) }
-  const ws = new WebSocket(`ws://127.0.0.1:${PORT}`), t = setTimeout(() => { ws.close(); no(Error('Signal didn’t answer. Is Spotify open, and “Let local tools read diagnostics” on in the Console?')) }, 8000), end = (f, v) => { clearTimeout(t); ws.close(); f(v) }
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}`), t = setTimeout(() => { ws.close(); no(Error('Signal didn’t answer. Is Spotify open, and “Let developer tools on this Mac read diagnostics” on on the System page?')) }, 8000), end = (f, v) => { clearTimeout(t); ws.close(); f(v) }
   ws.onopen = () => ws.send(JSON.stringify({ key, ask: 'diag' })); ws.onerror = () => end(no, Error('Signal Audio isn’t running'))
   ws.onmessage = e => { const m = JSON.parse(e.data); m.saved ? end(ok, 'A fresh snapshot was saved.') : end(no, Error(m.error ?? 'No snapshot came back')) }
 })

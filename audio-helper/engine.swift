@@ -4,7 +4,8 @@ import AudioToolbox
 import CryptoKit
 
 /// Raised when the messages gain something the page can use. The page compares it with what it expects.
-let HELPER = 9
+let HELPER = 10
+let support = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Signal Audio")
 func say(_ s: String) { FileHandle.standardError.write((s + "\n").data(using: .utf8)!) }
 
 func prop<T>(_ id: AudioObjectID, _ sel: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, _ zero: T) -> T? {
@@ -24,6 +25,8 @@ protocol AudioSource: AnyObject {
     var queue: DispatchQueue { get }
     var onReport: (([String: Any]) -> Void)? { get set }
     func setWanted(_ w: Bool)
+    /// Seconds between reports that the page has a use for right now.
+    func every(_ s: Double)
     func apply(_ s: Settings)
     func analyze(_ a: Analysis)
     func resetMeter()
@@ -40,6 +43,20 @@ protocol AudioSource: AnyObject {
     func room(_ l: [Float], _ r: [Float], _ rate: Double)
     /// Recognise instruments while music plays.
     func hear(_ on: Bool)
+    /// The last stage: dynamics, headphone simulation, channel tools, limiter.
+    func master(_ s: MasterSettings)
+    /// Set the output device to the music's sample rate while it plays.
+    func match(_ on: Bool, _ rate: Double)
+    /// Measure distortion, frequency response and delay of the current settings, silently.
+    func bench()
+    /// Headphones on another output device: its id as in `devices`, or nil. gain 0...1.
+    func cue(_ uid: String?, _ gain: Double)
+    /// Tell the page which output devices there are.
+    func devices()
+    /// Report what Spotify and this helper cost, every two seconds.
+    func vitals(_ on: Bool)
+    /// 1 is the usual rate of reports; 2 and 4 send half and a quarter as many.
+    func ease(_ k: Double)
     /// Somebody can see the numbers right now.
     func setWatched(_ w: Bool)
     /// Spotify is playing. When it isn't, the sound device is left alone.
@@ -87,7 +104,23 @@ final class Engine: AudioSource {
     private var desk: Desk?, mix = DeskSettings()
     private var ears: Ears?, hearing = false
     private var studio: Studio?, craft = StudioSettings(), response: (l: [Float], r: [Float], rate: Double) = ([], [], 0), studioTold = ""
-    private var process: Bool { (settings.enabled || slowRate < 1 || mix.on || craft.on) && proven }
+    private var last: Master?, polish = MasterSettings(), testing = false
+    private var throat: Formant?, phones: CueOut?, ear: (uid: String, gain: Double)?, costs: (Vitals, DispatchSourceTimer)?, eased = 1.0, spacing = Pace.watched
+    private var bends: Bool { settings.enabled && settings.formant == true && settings.pitch != 0 && settings.bypass != true }
+    func cue(_ uid: String?, _ gain: Double) { let g = gain.isFinite ? min(max(gain, 0), 1) : 0.7; let same = ear?.uid == uid; ear = uid.map { ($0, g) }; if same { phones?.gain = g } else { openPhones() } }
+    private func openPhones() {
+        desk?.phones = nil; phones?.stop(); phones = nil; guard let ear, let desk, let fs = processor?.fs else { return }
+        guard let d = CueOut.devices().first(where: { $0.info["uid"] as? String == ear.uid }), d.id != outputID, let c = CueOut(d.id, from: fs) else { onReport?(["cue": ["on": false, "why": ear.uid == info["uid"] as? String ? "same" : "gone"]]); return }
+        c.gain = ear.gain; phones = c; desk.phones = { l, r, n in c.feed(l, r, n) }; onReport?(["cue": ["on": true]])
+    }
+    func devices() { onReport?(["outputs": CueOut.devices().map { $0.info.merging(["main": $0.id == outputID]) { $1 } }]) }
+    func vitals(_ on: Bool) { costs?.1.cancel(); costs = nil; guard on else { return }; let v = Vitals(), t = DispatchSource.makeTimerSource(queue: queue); t.schedule(deadline: .now(), repeating: 2, leeway: .milliseconds(200)); t.setEventHandler { [weak self] in if let r = v.read() { self?.onReport?(["vitals": r]) } }; t.resume(); costs = (v, t) }
+    func every(_ s: Double) { if s != spacing { spacing = s; retime() } }
+    func ease(_ k: Double) { let k = k.isFinite ? min(max(k, 1), 4) : 1; if k != eased { eased = k; retime() } }
+    private let keeper = RateKeeper(support.appendingPathComponent("rate.json"))
+    /// Spotify's own output, checked before anything changes it. Filled on the audio thread, read here.
+    private final class Probe { var want = false, exact = Exact() }; private let probe = Probe(); private var together: MonoCheck?
+    private var process: Bool { (settings.enabled || slowRate < 1 || mix.on || craft.on || polish.on) && proven }
     /// Slower playback needs the sound to pass through here even with processing off. Then nothing else may change it.
     private var effects: Settings { settings.enabled ? settings : Settings() }
     var wanted = false, onReport: (([String: Any]) -> Void)?
@@ -96,7 +129,7 @@ final class Engine: AudioSource {
     init() { for s in [kAudioHardwarePropertyDefaultOutputDevice, kAudioHardwarePropertyProcessObjectList] { var a = address(s); AudioObjectAddPropertyListenerBlock(system, &a, queue, changed) } }
     private func address(_ s: AudioObjectPropertySelector) -> AudioObjectPropertyAddress { AudioObjectPropertyAddress(mSelector: s, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain) }
 
-    func apply(_ s: Settings) { settings = s.clamped; processor?.set(effects); sync(); measureBoost(); tell() }
+    func apply(_ s: Settings) { let was = bends; settings = s.clamped; throat?.ratio = pow(2, settings.pitch / 12); if was != bends { processor?.fadeIn() }; processor?.set(effects); sync(); measureBoost(); tell() }
     private func measureBoost() { guard let fs = processor?.fs else { return }; let b = settings.maxBoost(fs); boost = ["max": (b.db * 100).rounded() / 100, "at": b.hz.rounded(), "safe": settings.safePreamp(fs), "bypass": settings.bypass ?? false] }
     func resetMeter() { if running { drainMeter() }; meter?.reset() }
     func analyze(_ a: Analysis) { analysis = a; analyzer?.set(a) }
@@ -108,10 +141,27 @@ final class Engine: AudioSource {
     func hear(_ on: Bool) { hearing = on; if !on { ears = nil } }
     private func listen(_ fs: Double) -> Ears? { guard hearing else { return nil }; if ears == nil { ears = Ears(fs); ears?.onHeard = { [weak self] h in self?.onReport?(["hear": h]) } }; return ears }
     func studio(_ s: StudioSettings) { let turned = s.on != craft.on; craft = s; studio?.apply(s); studioTold = ""; if turned { sync(); tell() }; tellStudio() }
+    func master(_ s: MasterSettings) { let turned = s.on != polish.on; polish = s; last?.apply(s); if turned { sync(); tell() } }
+    func match(_ on: Bool, _ rate: Double) { keeper.set(on, rate); followRate(); tell(force: true) }
+    private func followRate() { keeper.follow(prop(system, kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, AudioObjectID(0)) ?? 0, playing: playing || resting != nil) }
+    /// Runs test tones through copies of everything that is on now. Nothing is played, and the running sound isn't touched. Slower playback, the mixer and taking a song apart are left out: they aren't a fixed change to a sound.
+    func bench() {
+        guard !testing else { return }; testing = true; let fs = processor?.fs ?? (rate > 0 ? rate : 48000), s = effects, c = craft, m = polish, hall = response
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            func chain() -> (UnsafeMutablePointer<Float>, UnsafeMutablePointer<Float>, Int) -> Void {
+                var still = c; still.stems = false; let studio = c.on ? Studio(fs) : nil; studio?.apply(still); if let studio, !hall.l.isEmpty { Engine.fit(studio, hall) }
+                let p = Processor(fs); p.set(s); let l = m.on ? Master(fs) : nil; if let l { p.open = true; l.apply(m) }; return { a, b, n in studio?.run(a, b, n); p.process(a, b, n); l?.run(a, b, n) }
+            }
+            let list = [31.0, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000].filter { $0 < fs * 0.45 }; var tones = [[String: Any]](repeating: [:], count: list.count); let lock = NSLock()
+            DispatchQueue.concurrentPerform(iterations: list.count) { i in let t = Bench.tone(list[i], fs, chain()); let d: [String: Any] = ["hz": t.hz.rounded(), "gain": (t.gain * 100).rounded() / 100, "thd": (t.thd * 1e4).rounded() / 1e4, "noise": (t.noise * 1e4).rounded() / 1e4]; lock.lock(); tones[i] = d; lock.unlock() }
+            let late = Bench.click(fs, chain()), done = tones; self?.queue.async { self?.testing = false; self?.onReport?(["bench": ["fs": fs, "tones": done, "ms": (late * 1e5).rounded() / 100, "level": -6, "stems": c.on && c.stems, "slow": self?.slowRate ?? 1]]) }
+        }
+    }
     func room(_ l: [Float], _ r: [Float], _ rate: Double) { response = (l, r, rate); fitRoom(); studioTold = ""; tellStudio() }
     /// Responses are measured at one sample rate and used at whatever the output device runs at.
-    private func fitRoom() {
-        guard let s = studio else { return }; guard !response.l.isEmpty, response.rate > 0 else { _ = s.correct([], []); return }
+    private func fitRoom() { if let s = studio { Self.fit(s, response) } }
+    private static func fit(_ s: Studio, _ response: (l: [Float], r: [Float], rate: Double)) {
+        guard !response.l.isEmpty, response.rate > 0 else { _ = s.correct([], []); return }
         let k = response.rate / s.fs; func fit(_ h: [Float]) -> [Float] { if abs(k - 1) < 1e-6 { return h }; let n = Int(Double(h.count) / k); return (0..<n).map { i in let p = Double(i) * k, c = Int(p); var v = 0.0, w = 0.0; for j in max(0, c - 15)...min(h.count - 1, c + 16) { let d = (p - Double(j)) * min(1, 1 / k), q = d == 0 ? 1 : sin(.pi * d) / (.pi * d) * (0.5 + 0.5 * cos(.pi * (p - Double(j)) / 17)); v += Double(h[j]) * q; w += q }; return Float(w == 0 ? 0 : v / w * k) } }
         _ = s.correct(fit(response.l), fit(response.r))
     }
@@ -121,7 +171,9 @@ final class Engine: AudioSource {
         if let g = j["grab"] as? Double { let ok = desk.grab(g, ago: j["ago"] as? Double ?? 0); if !ok { onReport?(["desk": desk.report.merging(["refused": true]) { $1 }]) } }
         if let s = j["skip"] as? Double, s.isFinite, abs(s) < 60 { desk.skip(s) }
         if j["drop"] != nil { desk.drop() }
-        if let b = j["align"] as? Double, b.isFinite, abs(b) < 10 { desk.align(b) }
+        if let b = j["align"] as? Double, b.isFinite, abs(b) < 10 { desk.align(b, beats: j["beats"] as? Double) }
+        if let s = j["fxIn"] as? Double, s.isFinite { desk.effects(FxSettings(j["live"] as? [String: Any] ?? [:]), FxSettings(j["loop"] as? [String: Any] ?? [:]), in: s) }
+        if let k = j["deck"] as? Int { if let s = j["keep"] as? Double, s.isFinite { if !desk.keep(k, s, ago: j["ago"] as? Double ?? 0) { onReport?(["desk": desk.report.merging(["refusedDeck": k]) { $1 }]) } } else if j["clear"] != nil { desk.clear(k) } else if let s = j["shift"] as? Double, s.isFinite { desk.shift(k, s) } }
         if j["compare"] != nil { let c = desk.compare(); onReport?(["desk": desk.report.merging(["ahead": c.map { ($0.ahead * 1e4).rounded() / 1e4 } as Any? ?? NSNull(), "sure": c.map { ($0.sure * 1e3).rounded() / 1e3 } ?? 0]) { $1 }]) }
     }
     func slowMoved(_ seconds: Double?) { if let seconds { stretch?.moved(seconds) } else { stretch?.flush() }; slowTold = ""; tellSlow() }
@@ -138,12 +190,12 @@ final class Engine: AudioSource {
     func setWatched(_ w: Bool) { guard w != watched else { return }; watched = w; shown = ""; retime(); if w { running ? pump() : tell(force: true) } }
     func setPlaying(_ p: Bool) {
         guard p != playing else { return }
-        playing = p; resting?.cancel(); resting = nil; stretch?.hold = !p
+        playing = p; resting?.cancel(); resting = nil; stretch?.hold = !p; followRate()
         if p { resume(); return }
         let w = DispatchWorkItem { [weak self] in self?.suspend() }; resting = w; queue.asyncAfter(deadline: .now() + Pace.rest, execute: w)
     }
     /// Lets go of the sound device but keeps the tap ready, so playing again starts at once.
-    private func suspend() { resting = nil; guard !playing, running, let proc, device != 0 else { return }; AudioDeviceStop(device, proc); running = false; drainMeter(); status = "Resting"; retime(); tell() }
+    private func suspend() { resting = nil; followRate(); guard !playing, running, let proc, device != 0 else { return }; AudioDeviceStop(device, proc); running = false; drainMeter(); status = "Resting"; retime(); tell() }
     private func resume() {
         guard tap != 0, device != 0, let proc else { sync(); return }
         if running { return }
@@ -152,12 +204,13 @@ final class Engine: AudioSource {
         running = true; status = playingStatus; retime(); sync(); tell()
     }
     private func mark() { marks[0] = now(); marks[1] = 0; marks[2] = 0 }
-    private var playingStatus: String { processing ? "Processing" : settings.enabled || slowRate < 1 || mix.on || craft.on ? "Waiting to hear Spotify" : "Listening" }
+    private var playingStatus: String { processing ? "Processing" : settings.enabled || slowRate < 1 || mix.on || craft.on || polish.on ? "Waiting to hear Spotify" : "Listening" }
 
     /// A clock only while sound flows: quick when watched, slow otherwise, with room for macOS to combine it with other wakeups.
     private func retime() {
-        let want = !running ? 0 : watched || mix.on ? Pace.watched : slowRate < 1 ? Pace.slow : Pace.unwatched(meter?.fs ?? 48000)
-        if want != pace { pace = want; timer?.cancel(); timer = nil; if want > 0 { let t = DispatchSource.makeTimerSource(queue: queue); t.schedule(deadline: .now() + want, repeating: want, leeway: .milliseconds(watched ? 6 : Int(want * 250))); t.setEventHandler { [weak self] in self?.pump() }; t.resume(); timer = t } }
+        let calm = Pace.unwatched(meter?.fs ?? 48000), limit = slowRate < 1 ? min(Pace.slow, calm) : calm
+        let want = !running ? 0 : watched || mix.on ? min(limit, mix.on ? spacing : max(spacing, Pace.watched * eased)) : limit
+        if want != pace { pace = want; timer?.cancel(); timer = nil; if want > 0 { let t = DispatchSource.makeTimerSource(queue: queue); t.schedule(deadline: .now() + want, repeating: want, leeway: .milliseconds(want < 0.1 ? 6 : Int(want * 250))); t.setEventHandler { [weak self] in self?.pump() }; t.resume(); timer = t } }
         // macOS announces every change used here. This slow check is only a safety net while music plays.
         if running != (guardTimer != nil) { guardTimer?.cancel(); guardTimer = nil; if running { let g = DispatchSource.makeTimerSource(queue: queue); g.schedule(deadline: .now() + 30, repeating: 30, leeway: .seconds(10)); g.setEventHandler { [weak self] in self?.sync() }; g.resume(); guardTimer = g } }
     }
@@ -166,9 +219,9 @@ final class Engine: AudioSource {
     /// Starts, stops or rebuilds the tap so it matches what is wanted now.
     func sync() {
         let found = spotify(), id = prop(system, kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal, AudioObjectID(0)) ?? 0, out = id == 0 ? "" : text(id, kAudioDevicePropertyDeviceUID) ?? "", hz = id == 0 ? 0 : prop(id, kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, 0.0) ?? 0
-        info = out.isEmpty ? [:] : describe(id, out, hz); follow(id)
+        info = out.isEmpty ? [:] : describe(id, out, hz); follow(id); if id != 0, id == outputID { followRate() }
         guard wanted, !found.isEmpty, !out.isEmpty else { if tap != 0 { stop() }; status = !wanted ? "Idle" : found.isEmpty ? "Waiting for Spotify" : "No output device"; tell(); return }
-        let fits = tap != 0 && found == procs && out == output && process == processing && hz == rate && (!process || (mix.on == (desk != nil) && craft.on == (studio != nil)))
+        let fits = tap != 0 && found == procs && out == output && process == processing && hz == rate && (!process || (mix.on == (desk != nil) && craft.on == (studio != nil) && polish.on == (last != nil)))
         if fits { return }
         stop()
         guard playing || resting != nil else { status = "Resting"; tell(); return }     // rebuilt when music plays again
@@ -191,8 +244,8 @@ final class Engine: AudioSource {
         let r = prop(device, kAudioDevicePropertyBufferFrameSizeRange, kAudioObjectPropertyScopeGlobal, AudioValueRange()) ?? AudioValueRange(mMinimum: 512, mMaximum: 512)
         var frames = UInt32(min(max(Double(process ? Pace.playingFrames : Pace.listeningFrames), r.mMinimum), min(r.mMaximum, 8192))), fa = address(kAudioDevicePropertyBufferFrameSize); AudioObjectSetPropertyData(device, &fa, 0, nil, 4, &frames)
         let f = prop(tap, kAudioTapPropertyFormat, kAudioObjectPropertyScopeGlobal, AudioStreamBasicDescription()), fs = prop(device, kAudioDevicePropertyNominalSampleRate, kAudioObjectPropertyScopeGlobal, 0.0).flatMap { $0 > 0 ? $0 : nil } ?? f?.mSampleRate ?? 48000
-        formats = ["tap": f?.mSampleRate ?? 0, "channels": Int(f?.mChannelsPerFrame ?? 0), "work": fs, "frames": Int(prop(device, kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? frames)]
-        let p = Processor(fs), m = Meter(fs), z = Analyzer(fs), ring = self.ring, on = process; let slow = on ? Slow(fs) : nil; slow?.set(slowRate, keep: slowKeep); slow?.hold = !playing; stretch = slow; let mixer = on && mix.on ? Desk(fs) : nil; mixer?.apply(mix); desk = mixer; let craftsman = on && craft.on ? Studio(fs) : nil; craftsman?.apply(craft); studio = craftsman; if craftsman != nil { fitRoom() }; if slowRate < 1 { slowTold = ""; tellSlow(fresh: true) }; p.set(effects); p.fadeIn(); z.set(analysis); ring.drain(); processor = p; meter = m; analyzer = z; measureBoost()
+        formats = ["tap": f?.mSampleRate ?? 0, "channels": Int(f?.mChannelsPerFrame ?? 0), "work": fs, "device": out.isEmpty ? 0 : Self.waits(outputID), "frames": Int(prop(device, kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? frames)]
+        let p = Processor(fs), m = Meter(fs), z = Analyzer(fs), ring = self.ring, on = process; let slow = on ? Slow(fs) : nil; slow?.set(slowRate, keep: slowKeep); slow?.hold = !playing; stretch = slow; let mixer = on && mix.on ? Desk(fs) : nil; mixer?.apply(mix); desk = mixer; let craftsman = on && craft.on ? Studio(fs) : nil; craftsman?.apply(craft); studio = craftsman; if craftsman != nil { fitRoom() }; if slowRate < 1 { slowTold = ""; tellSlow(fresh: true) }; let finish = on && polish.on ? Master(fs) : nil; finish?.apply(polish); last = finish; p.open = finish != nil; let voices = on ? Formant(fs) : nil; voices?.ratio = pow(2, settings.pitch / 12); throat = voices; let probe = self.probe; probe.exact.reset(); together = MonoCheck(fs); p.set(effects); p.fadeIn(); z.set(analysis); ring.drain(); processor = p; meter = m; analyzer = z; measureBoost()
         sent.pointee = -120; mark(); let sent = self.sent, l = left, r2 = right, marks = self.marks
         e = AudioDeviceCreateIOProcIDWithBlock(&proc, device, nil) { [weak self] _, input, _, output, _ in
             let i = UnsafeMutableAudioBufferListPointer(UnsafeMutablePointer(mutating: input)), o = UnsafeMutableAudioBufferListPointer(output)
@@ -200,11 +253,12 @@ final class Engine: AudioSource {
             guard let b = i.last, let src = b.mData?.assumingMemoryBound(to: Float.self), b.mNumberChannels > 0 else { return }
             let ch = Int(b.mNumberChannels), n = min(8192, Int(b.mDataByteSize) / 4 / ch)
             for k in 0..<n { l[k] = src[k * ch]; r2[k] = ch > 1 ? src[k * ch + 1] : src[k * ch] }
+            if probe.want { for k in 0..<n { probe.exact.feed(l[k]); probe.exact.feed(r2[k]) } }
             if on {
                 if let slow, slow.active { slow.feed(l, r2, n); slow.pull(l, r2, n) }
                 if let mixer { mixer.run(l, r2, n, flowing: self?.playing ?? false) }
                 if let craftsman { craftsman.run(l, r2, n) }
-                p.process(l, r2, n)
+                p.process(l, r2, n); if let voices, self?.bends == true { voices.run(l, r2, n) }; if let finish { finish.run(l, r2, n) }
                 if o.count >= 2, o[0].mNumberChannels == 1 { for (c, s) in [l, r2].enumerated() { if let d = o[c].mData { memcpy(d, s, min(n * 4, Int(o[c].mDataByteSize))) } } }
                 else if let b = o.first, let d = b.mData?.assumingMemoryBound(to: Float.self) { let c = Int(b.mNumberChannels), m = min(n, Int(b.mDataByteSize) / 4 / max(c, 1)); for k in 0..<m { if c == 1 { d[k] = (l[k] + r2[k]) / 2 } else { d[k * c] = l[k]; d[k * c + 1] = r2[k] } } }
                 var top: Float = 0; for k in 0..<n { top = max(top, abs(l[k]), abs(r2[k])) }; sent.pointee = max(sent.pointee - 0.2, top > 0 ? 20 * log10(top) : -120)
@@ -215,18 +269,24 @@ final class Engine: AudioSource {
         steps["callback"] = Int(e); guard e == noErr, let proc else { stop(); status = "Audio device error \(e)"; return }
         e = AudioDeviceStart(device, proc); steps["start"] = Int(e); guard e == noErr else { stop(); status = "Could not start (\(e))"; return }
         procs = found; output = out; processing = on; running = true; status = playingStatus; retime()
+        if ear != nil, desk != nil { openPhones() }
         if let f = p.pitchFailure { say("[signal-audio] pitch is not available: \(f.step) failed, error \(f.code)") }
         say("[signal-audio] \(status) at \(Int(fs)) Hz, \(prop(device, kAudioDevicePropertyBufferFrameSize, kAudioObjectPropertyScopeGlobal, UInt32(0)) ?? 0) samples at a time")
     }
+    /// How long the output device itself says it needs, in samples.
+    private static func waits(_ id: AudioObjectID) -> Double { Double((prop(id, kAudioDevicePropertyLatency, kAudioObjectPropertyScopeOutput, UInt32(0)) ?? 0) + (prop(id, kAudioDevicePropertySafetyOffset, kAudioObjectPropertyScopeOutput, UInt32(0)) ?? 0)) }
+    /// Before quitting: put the output device's rate back.
+    func letGo() { keeper.restore() }
     func stop() {
+        phones?.stop(); phones = nil; throat = nil
         if let proc, device != 0 { AudioDeviceStop(device, proc); AudioDeviceDestroyIOProcID(device, proc) }; proc = nil; running = false
-        if device != 0 { AudioHardwareDestroyAggregateDevice(device); device = 0 }; if tap != 0 { AudioHardwareDestroyProcessTap(tap); tap = 0 }; procs = []; output = ""; processor = nil; meter = nil; analyzer = nil; stretch = nil; desk = nil; studio = nil; ears = nil; retime()
+        if device != 0 { AudioHardwareDestroyAggregateDevice(device); device = 0 }; if tap != 0 { AudioHardwareDestroyProcessTap(tap); tap = 0 }; procs = []; output = ""; processor = nil; meter = nil; analyzer = nil; stretch = nil; desk = nil; studio = nil; last = nil; together = nil; ears = nil; retime()
     }
     /// Takes everything out of the buffer. Returns whether anything came, and whether any of it was sound.
     @discardableResult private func drainMeter() -> (got: Int, heard: Bool) {
         guard let m = meter else { return (0, false) }
-        let e = listen(m.fs); var got = 0, heard = false; m.clock = Date().timeIntervalSince1970
-        if let z = analyzer, analysis.on, watched { while let (l, r) = ring.pop() { m.feed(l, r); z.feed(l, r); e?.feed(l, r); if l != 0 || r != 0 { heard = true }; got += 1; if got > 200_000 { break } } } else { while let (l, r) = ring.pop() { m.feed(l, r); e?.feed(l, r); if l != 0 || r != 0 { heard = true }; got += 1; if got > 200_000 { break } } }
+        probe.want = watched; let e = listen(m.fs); var got = 0, heard = false; m.clock = Date().timeIntervalSince1970
+        if let z = analyzer, analysis.on, watched { while let (l, r) = ring.pop() { m.feed(l, r); z.feed(l, r); together?.feed(Double(l), Double(r)); e?.feed(l, r); if l != 0 || r != 0 { heard = true }; got += 1; if got > 200_000 { break } } } else { while let (l, r) = ring.pop() { m.feed(l, r); if watched { together?.feed(Double(l), Double(r)) }; e?.feed(l, r); if l != 0 || r != 0 { heard = true }; got += 1; if got > 200_000 { break } } }
         return (got, heard)
     }
     /// Everything the status page shows. Holds no names, paths or ids.
@@ -248,6 +308,9 @@ final class Engine: AudioSource {
         var d = m.report(); d["status"] = status; d["on"] = processing; d["fs"] = m.fs; d["flow"] = got > 0; d["v"] = HELPER; d["dev"] = info
         if got > 0, let a = analyzer?.report(m.clips) { d["a"] = a }
         let h = health(), key = "\(steps.sorted { $0.key < $1.key })\(formats.count)\(proven)\(running)\(settings.enabled)\((h["pitch"] as? [String: Any] ?? [:]).sorted { $0.key < $1.key })"; if key != shown { shown = key; d["health"] = h }     // only when something changed
+        if let t = together, t.known { d["mono"] = ["loss": t.loss.map { ($0 * 10).rounded() / 10 }, "alike": (t.alike * 100).rounded() / 100] as [String: Any] }
+        d["exact"] = probe.exact.verdict ?? NSNull(); if keeper.on { d["match"] = keeper.state }; if let l = last { d["master"] = l.report }
+        if running { let hz = m.fs; d["late"] = ["buffer": Double(formats["frames"] as? Int ?? 0) / hz * 1000, "device": (formats["device"] as? Double ?? 0) / hz * 1000, "studio": processing ? (studio?.lag ?? 0) * 1000 : 0, "master": Double(last?.delay ?? 0) / hz * 1000, "slow": (stretch?.behind ?? 0) * 1000] }
         if processing, let p = processor { let g = p.shared[1]; d["sent"] = Int(sent.pointee); d["gain"] = boost.merging(["match": g.isNaN ? NSNull() : (g * 10).rounded() / 10 as Any, "cut": Int(p.shared[0])]) { $1 } }
         onReport?(d)
     }

@@ -2,6 +2,9 @@ import { createState } from './state.mjs'
 import { createRpc } from './rpc.mjs'
 import { createSpotify } from './spotify.mjs'
 import { createScan } from './scan.mjs'
+import { createPasses } from './passes.mjs'
+import { createSamples } from './samples.mjs'
+import { careFor, createTasks } from './care.mjs'
 import { Ring, redact, findProblems, DIAG_VERSION } from '../core/diag.mjs'
 
 /**
@@ -25,6 +28,10 @@ export async function startService() {
   const rpc = createRpc({ spawn: () => { url ??= URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })); return new Worker(url, { name: 'signal-engine' }) }, onEvent: tell })
   const call = async (method, params, options) => { try { return await rpc.call(method, params, options) } catch (e) { if (e?.code !== 'cancelled') note('engine.' + method, e); throw e } }
   const spotify = createSpotify(P), scan = createScan({ analysis: spotify.analysis, call, tell: s => tell('scan', s) })
+  const player = P.PlayerAPI, events = player._events ?? player.getEvents?.(), pos = () => { const s = player._state; return (+s?.positionAsOfTimestamp || 0) + (s?.isPaused || s?.isBuffering ? 0 : Date.now() - +s?.timestamp) }
+  /** Which parts of songs are heard. Not while a song is slowed down or mixed, because then Spotify's position isn't what you hear. */
+  const passes = createPasses({ read: () => { const s = player._state; return s?.item && { uri: s.item.uri, position: pos(), duration: +s.duration || 0, paused: !!(s.isPaused || s.isBuffering), speed: +s.speed || 1, normal: !(window.__lab?.slow?.rate < 1) && !window.__lab?.desk?.on } }, load: () => state.get('passes'), save: l => state.set('passes', l.length ? l : undefined) }), follow = () => { try { passes.follow() } catch (e) { note('passes', e) } }
+  events?.addListener?.('update', follow); follow(); const givePasses = async () => { const l = passes.take(); if (l.length) try { await call('putPasses', { list: l }) } catch (e) { passes.put(l); throw e } }, samples = createSamples()
 
   /** The genre map lives in the Every Noise tab's script. Read it once per version and hand it to the engine. */
   async function shareGenres() {
@@ -45,13 +52,25 @@ export async function startService() {
     return s
   }
   on('job', j => { if (j.type === 'history' && j.state === 'done') call('details').catch(() => {}); if (j.state === 'failed') note('job.' + j.type, j.error) })
-  /** Once a day, and without waking the engine to find out: the time of the last check is remembered here. */
-  let due = 0
-  const daily = () => { clearTimeout(due); const left = (state.get('checked') ?? 0) + 864e5 - Date.now(); if (left > 0) { due = setTimeout(daily, Math.min(left + 1000, 6 * 36e5)); return } if (!state.get('safe') && state.get('flags').daily && navigator.onLine !== false) prepare().then(() => topUp()).catch(() => {}); due = setTimeout(daily, 36e5) }
+  // ---------- power, memory and jobs that run by themselves
+  let web = null, moved = Date.now(); const touch = () => { moved = Date.now() }; for (const t of ['pointerdown', 'keydown', 'wheel']) addEventListener(t, touch, { passive: true, capture: true })
+  const power = () => window.__lab?.power ?? (web ? { low: false, hot: false, battery: { on: !web.charging, level: Math.round(web.level * 100) } } : {})
+  let care = careFor(); function updateCare() { const c = careFor({ mode: state.get('care') ?? 'auto', small: (navigator.hardwareConcurrency || 8) <= 4, away, ...power() }), k = JSON.stringify(c); if (k === JSON.stringify(care) && window.__signalCare) return; care = window.__signalCare = c; document.documentElement.classList.toggle('sig-light-duty', c.step > 0); window.__lab?.setEase?.(c.ease); tell('care', c); dispatchEvent(new Event('signal:care')); tasks?.plan() }
+  // A window that is visible but not in use for half a minute gets by with fewer pictures a second
+  let away = false, leaving = 0; const gone = () => { clearTimeout(leaving); leaving = setTimeout(() => { away = true; updateCare() }, 3e4) }, back = () => { clearTimeout(leaving); if (away) { away = false; updateCare() } }; addEventListener('blur', gone); addEventListener('focus', back); if (!document.hasFocus()) gone()
+  navigator.getBattery?.().then(b => { web = b; for (const n of ['chargingchange', 'levelchange']) b.addEventListener(n, updateCare); updateCare() }).catch(() => {}); addEventListener('signal:power', updateCare); state.on('care', updateCare)
+  /** macOS is short of memory: give back everything that can be made again. */
+  const slim = async () => { dispatchEvent(new Event('signal:slim')); if (rpc.info().alive) await call('slim').catch(() => {}) }, onMemory = e => { note('memory', { message: `macOS asked for memory (${e.detail})` }); slim(); if (e.detail === 'critical') scan.stop() }; addEventListener('signal:memory', onMemory)
+  const tasks = createTasks({ load: () => state.get('tasks'), save: k => state.set('tasks', k), note, tell: () => tell('tasks'), ok: k => state.get('safe') ? false : k === 'online' ? navigator.onLine !== false : k === 'power' ? care.background : k === 'idle' ? Date.now() - moved > 12e4 && scan.status().state !== 'running' : true, list: [
+    { id: 'history', name: 'Newest plays', about: 'Adds what you played since the last check, from this Mac and stats.fm', every: 864e5, needs: { online: true }, on: state.get('flags').daily !== false, run: async () => { await prepare(); await topUp(); return 'History is up to date' } },
+    { id: 'measure', name: 'Tempo, key and mood', about: 'Reads Spotify’s measurements for up to 500 more of your most played songs', every: 864e5, needs: { online: true, power: true, idle: true }, run: async () => { await prepare(); const { missing } = await call('sound', { limit: 500 }), found = []; if (!missing.length) return 'Every song that can be measured is'; await spotify.audio(missing, { found: (id, v) => found.push([id, v]) }); if (found.length) await call('putAudio', { found }); return `${found.length} songs measured` } },
+    { id: 'sounds', name: 'How songs sound', about: 'Analyses 60 more songs, with their sections, for finding similar ones', every: 6 * 36e5, needs: { online: true, power: true, idle: true }, on: false, run: async () => { await prepare(); await scan.start({ source: 'top', limit: 60 + await call('sectionStatus'), sections: true }); const s = scan.status(); if (s.state === 'failed') throw Error(s.note); return `${s.done - s.none - s.failed} songs analysed` } },
+    { id: 'tidy', name: 'Tidy up', about: 'Hands over what this page noted while the engine slept, and frees memory', every: 864e5, needs: { idle: true }, run: async () => { await givePasses(); await window.__lab?.flushHeard?.(); await slim(); return 'Done' } },
+  ] })
   /** The first time a page needs the engine: make sure it has the genre map and the plays logged since last time. */
   let ready = null
-  const prepare = () => ready ??= shareGenres().catch(e => { note('genres', e) }).then(() => window.__lab?.plays?.length ? call('addLog', { plays: window.__lab.plays }) : null).catch(e => { ready = null; note('prepare', e) })
-  later(daily, 40000)
+  const prepare = () => ready ??= shareGenres().catch(e => { note('genres', e) }).then(() => window.__lab?.plays?.length ? call('addLog', { plays: window.__lab.plays }) : null).then(givePasses).catch(e => { ready = null; note('prepare', e) })
+  later(() => { updateCare(); tasks.plan() }, 40000)
 
   async function diagnostics() {
     const engine = await call('diagnostics').catch(e => ({ error: e.message })), mem = performance.memory, frames = window.__sigFrames?.()
@@ -65,6 +84,6 @@ export async function startService() {
 
   const onError = e => { const f = e.filename ?? e.reason?.stack ?? ''; if (/signal|lab|dna|everynoise/i.test(f)) note('window', e.error ?? e.reason ?? e.message) }
   addEventListener('error', onError); addEventListener('unhandledrejection', onError)
-  window.__sig = { version: VERSION, state, call, on, spotify, scan, topUp, prepare, hold: rpc.hold, shareGenres, diagnostics, note, errors, user, worker: rpc.info, restart: rpc.close, stop() { clearTimeout(due); for (const t of timers) clearTimeout(t); rpc.close(); if (url) URL.revokeObjectURL(url); removeEventListener('signal:diagnostics', share); removeEventListener('error', onError); removeEventListener('unhandledrejection', onError); listeners.clear() } }
+  window.__sig = { version: VERSION, state, call, on, spotify, scan, samples, givePasses, tasks, care: () => care, slim, topUp, prepare, hold: rpc.hold, shareGenres, diagnostics, note, errors, user, worker: rpc.info, restart: rpc.close, stop() { events?.removeListener?.('update', follow); passes.close(); tasks.stop(); removeEventListener('signal:power', updateCare); removeEventListener('signal:memory', onMemory); removeEventListener('blur', gone); removeEventListener('focus', back); clearTimeout(leaving); for (const t of ['pointerdown', 'keydown', 'wheel']) removeEventListener(t, touch, { capture: true }); for (const t of timers) clearTimeout(t); rpc.close(); if (url) URL.revokeObjectURL(url); removeEventListener('signal:diagnostics', share); removeEventListener('error', onError); removeEventListener('unhandledrejection', onError); listeners.clear() } }
   dispatchEvent(new Event('signal:engine'))
 }

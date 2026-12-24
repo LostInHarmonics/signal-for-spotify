@@ -26,10 +26,13 @@ struct DiagStore {
 /// `port`: Spotify's own page (checked by its Origin). It can change settings and receives the measurements.
 /// `port + 1`: local tools. Anything with an Origin header, so any web page, is turned away. A tool can only ask the page for a diagnostic snapshot.
 final class Server {
-    private struct Client { let connection: NWConnection; var listening = true, watching = true }
+    private struct Client { let connection: NWConnection; var listening = true, watching = true, every = Pace.watched }
+    /// For the menu bar player and Discord: what is playing, sent by the page. `tell` sends the other way.
+    var onNow: (([String: Any]) -> Void)?, onPresence: ((String, [String: Any]?) -> Void)?, onLeft: (() -> Void)?, onHello: (() -> [String: Any])?
+    func tell(_ d: [String: Any]) { for p in pages.values { send(d, to: p.connection) } }
     private let source: AudioSource, key: String, port: UInt16, store: DiagStore
     private var listeners: [NWListener] = [], pages: [ObjectIdentifier: Client] = [:], tools: [ObjectIdentifier: NWConnection] = [:], lastSave = Date.distantPast
-    private var current = Settings(), slowed = false, mixing = false, crafting = false
+    private var current = Settings(), slowed = false, mixing = false, crafting = false, polishing = false
     init(_ s: AudioSource, _ k: String, port p: UInt16, diagnostics: URL) { source = s; key = k; port = p; store = DiagStore(folder: diagnostics); s.onReport = { [weak self] d in self?.report(d) } }
 
     func start() throws {
@@ -50,10 +53,12 @@ final class Server {
     }
     private func drop(_ c: NWConnection) {
         c.stateUpdateHandler = nil; tools.removeValue(forKey: ObjectIdentifier(c))
-        if pages.removeValue(forKey: ObjectIdentifier(c)) != nil { if pages.isEmpty { slowed = false; mixing = false; crafting = false; source.slow(1, keep: true); source.desk(DeskSettings()); source.studio(StudioSettings()); source.hear(false); source.analyze(Analysis()); source.setPlaying(true) }; wantAudio() }     // with no page left to say so, assume music may play
+        if pages.removeValue(forKey: ObjectIdentifier(c)) != nil { if pages.isEmpty { slowed = false; mixing = false; crafting = false; polishing = false; onLeft?(); source.vitals(false); source.cue(nil, 0); source.ease(1); source.match(false, 0); source.master(MasterSettings()); source.slow(1, keep: true); source.desk(DeskSettings()); source.studio(StudioSettings()); source.hear(false); source.analyze(Analysis()); source.setPlaying(true) }; wantAudio() }     // with no page left to say so, assume music may play
     }
+    /// The quickest page decides. A page that never says (an older one) gets every report.
+    private func paceNow() { source.every(pages.values.map(\.every).min() ?? Pace.watched) }
     /// With processing on, keep going when the page reloads so the sound does not jump.
-    private func wantAudio() { source.setWatched(pages.values.contains { $0.listening && $0.watching }); source.setWanted(current.enabled || slowed || mixing || crafting || pages.values.contains(where: \.listening)) }
+    private func wantAudio() { paceNow(); source.setWatched(pages.values.contains { $0.listening && $0.watching }); source.setWanted(current.enabled || slowed || mixing || crafting || polishing || pages.values.contains(where: \.listening)) }
 
     private func receive(_ c: NWConnection, page: Bool, known: Bool) {
         c.receiveMessage { [weak self] data, ctx, _, err in guard let self, err == nil else { c.cancel(); return }
@@ -64,7 +69,7 @@ final class Server {
                 let small = data.count <= 16384
                 guard known || small else { c.cancel(); return }
                 if let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
-                    if !known { guard let k = j["key"] as? String, same(k, self.key) else { c.cancel(); return }; known = true; if page { self.pages[ObjectIdentifier(c)] = Client(connection: c, listening: j["listen"] as? Bool ?? true); self.wantAudio() } else { self.tools[ObjectIdentifier(c)] = c } }
+                    if !known { guard let k = j["key"] as? String, same(k, self.key) else { c.cancel(); return }; known = true; if page { self.pages[ObjectIdentifier(c)] = Client(connection: c, listening: j["listen"] as? Bool ?? true); self.wantAudio(); if let h = self.onHello?() { self.send(h, to: c) } } else { self.tools[ObjectIdentifier(c)] = c } }
                     page ? self.fromPage(j, c, small) : self.fromTool(j, c)
                 }
             }
@@ -85,6 +90,16 @@ final class Server {
         if let v = j["desk"] as? [String: Any] { let s = DeskSettings(v); mixing = s.on; source.desk(s); wantAudio() }
         if let v = j["studio"] as? [String: Any] { let s = StudioSettings(v); crafting = s.on; source.studio(s); wantAudio() }
         if let v = j["hear"] as? Bool { source.hear(v) }
+        if let v = j["master"] as? [String: Any] { let s = MasterSettings(v); polishing = s.on; source.master(s); wantAudio() }
+        if let v = j["match"] as? [String: Any] { source.match(v["on"] as? Bool ?? false, v["rate"] as? Double ?? 44100) }
+        if j["bench"] != nil { source.bench() }
+        if let v = j["cue"] as? [String: Any] { source.cue(v["uid"] as? String, v["gain"] as? Double ?? 0.7) }
+        if j["devices"] != nil { source.devices() }
+        if let v = j["vitals"] as? Bool { source.vitals(v) }
+        if let v = j["ease"] as? Double { source.ease(v) }
+        if let v = j["every"] as? Double { pages[ObjectIdentifier(c)]?.every = v.isFinite ? min(max(v, Pace.watched), 1) : Pace.watched; paceNow() }
+        if let v = j["now"] as? [String: Any] { onNow?(v) }
+        if let v = j["presence"] as? [String: Any] { onPresence?(v["id"] as? String ?? "", v["activity"] as? [String: Any]) }
         if let v = j["deck"] as? [String: Any] { source.deskDo(v) }
         if let v = j["moved"] as? Double { source.slowMoved(v) } else if j["jumped"] != nil { source.slowMoved(nil) }
         if j["reset"] != nil { source.resetMeter() }

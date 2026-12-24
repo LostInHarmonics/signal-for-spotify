@@ -42,7 +42,19 @@
     if (!style.isConnected) document.head.append(style)
     root.classList.toggle('sig-light', light); root.classList.toggle('sig-black', S.mode === 'black'); root.classList.toggle('sig-plain', S.look === 'solid'); window.dispatchEvent(new Event('signal:colors'))
   }
+  /**
+   * Some of Spotify's boxes can only be told apart by the colors written on them. Style rules that look for those make the browser recheck
+   * the whole window after every small change anywhere, so the boxes are marked here instead, when a page or panel has changed.
+   */
+  const put = (e, v) => { if (e && e.dataset.sig !== v) e.dataset.sig = v }, all = (s, f) => document.querySelectorAll(s).forEach(f)
+  function mark() {
+    all('.Root__main-view .main-entityHeader-container', e => { const l = e.querySelectorAll('[style*="--background-base"]'); l.length ? put(e, 'wash') : delete e.dataset.sig; l.forEach(x => put(x, 'wash')) })
+    all('.Root__main-view section [style*="--background-base"]:empty', e => put(e, 'wash'))
+    all('[style*="--lyrics-color-background"], .main-nowPlayingView-container [style*="background-image: linear-gradient(rgba(0, 0, 0"], .Root__main-view a > [style*="background-color: rgb"]', e => put(e, 'dark'))
+    if (document.querySelector('.Root__main-view main [data-testid="home-page"]')) put(document.querySelector('.Root__main-view main > div > div[style*="background-color"]:first-child'), 'home')
+  }
   const api = window.__colors = {
+    mark,
     list: Object.entries(SCHEMES).map(([id, p]) => ({ id, name: p.name })), state: () => ({ ...S }), repaint: () => window.dispatchEvent(new Event('signal:colors')), light: () => S.mode === 'light', textSize: () => S.text,
     swatch: id => { const b = build(id, S.mode); return { bg: b.tokens.main, line: b.tokens.misc, stripes: b.raw } },
     /** Picking a scheme also switches off "accent from album art", which would paint over it. */

@@ -14,11 +14,13 @@ struct StripSettings: Equatable {
 }
 struct DeskSettings: Equatable {
     var on = false, live = StripSettings(), loop = StripSettings(), rate = 1.0, keep = true, shift = 0.0, liveFx = FxSettings(), loopFx = FxSettings()       // shift: semitones
+    var extra = [StripSettings(), StripSettings()], extraRate = [1.0, 1.0], cue = 0      // decks 3 and 4; cue: what the headphones get, 0 nothing, 1 the live deck, 2 the loop, 3 decks 3 and 4, 4 everything
     init() {}
     init(_ j: [String: Any]) {
         on = j["on"] as? Bool ?? false; if let s = j["live"] as? [String: Any] { live = StripSettings(s) }; if let s = j["loop"] as? [String: Any] { loop = StripSettings(s) }
         if let r = j["rate"] as? Double, r.isFinite { rate = min(max(r, 0.5), 2) }; keep = j["keep"] as? Bool ?? true
         if let p = j["shift"] as? Double, p.isFinite { shift = min(max(p, -6), 6) }; if let f = j["liveFx"] as? [String: Any] { liveFx = FxSettings(f) }; if let f = j["loopFx"] as? [String: Any] { loopFx = FxSettings(f) }
+        if let l = j["extra"] as? [[String: Any]] { for (i, s) in l.prefix(2).enumerated() { extra[i] = StripSettings(s); if let r = s["rate"] as? Double, r.isFinite { extraRate[i] = min(max(r, 0.5), 2) } } }; cue = min(max(j["cue"] as? Int ?? 0, 0), 4)
     }
 }
 
@@ -54,6 +56,29 @@ private final class Strip {
     }
 }
 
+/// Deck 3 or 4: a loop of something that was played, kept until it is stopped, with its own tempo and channel. Up to 20 seconds, in memory only.
+private final class Extra {
+    let fs: Double, most: Int, strip: Strip; private let tape: UnsafeMutablePointer<Float>, l: UnsafeMutablePointer<Float>, r: UnsafeMutablePointer<Float>, abl = AudioBufferList.allocate(maximumBuffers: 2)
+    var len = 0, at = 0, rate = 1.0, seam = 0; private var unit: AudioUnit?, stamp = 0.0, plain = true, lag = 0
+    init(_ fs: Double) {
+        self.fs = fs; most = Int(20 * fs); strip = Strip(fs); tape = calloc((most + 4096) * 2, 4)!.assumingMemoryBound(to: Float.self); l = .allocate(capacity: 8192); r = .allocate(capacity: 8192)
+        if case .success(let u) = openUnit(kAudioUnitSubType_NewTimePitch, fs, Unmanaged.passUnretained(self).toOpaque(), { ref, _, _, _, frames, list in let d = Unmanaged<Extra>.fromOpaque(ref).takeUnretainedValue(), b = UnsafeMutableAudioBufferListPointer(list!); d.read(b[0].mData!.assumingMemoryBound(to: Float.self), b[1].mData!.assumingMemoryBound(to: Float.self), Int(frames)); return noErr }) { unit = u; var t = 0.0, n = UInt32(8); if AudioUnitGetProperty(u, kAudioUnitProperty_Latency, kAudioUnitScope_Global, 0, &t, &n) == noErr { lag = Int(t * fs) } }
+    }
+    deinit { if let u = unit { AudioUnitUninitialize(u); AudioComponentInstanceDispose(u) }; Darwin.free(tape); l.deallocate(); r.deallocate(); Darwin.free(abl.unsafeMutablePointer) }
+    func tempo(_ v: Double) { if let u = unit { AudioUnitSetParameter(u, kNewTimePitchParam_Rate, kAudioUnitScope_Global, 0, Float(v), 0) } }
+    var phase: Double { len > 0 ? Double(((at - (plain ? 0 : Int(Double(lag) * rate))) % len + len) % len) / fs : 0 }
+    func load(_ past: UnsafeMutablePointer<Float>, _ mask: Int, _ end: Int, _ n: Int, _ s: Int, _ ago: Int) { seam = s; let from = end - n - s; for i in 0..<(n + s) { let k = ((from + i) & mask) * 2; tape[i * 2] = past[k]; tape[i * 2 + 1] = past[k + 1] }; len = n; at = ago % n; strip.gate = 0; plain = true }
+    func skip(_ n: Int) { if len > 0 { at = ((at + n) % len + len) % len; strip.gate = 0 } }
+    private func read(_ a: UnsafeMutablePointer<Float>, _ b: UnsafeMutablePointer<Float>, _ n: Int) { guard len > 0 else { memset(a, 0, n * 4); memset(b, 0, n * 4); return }; for i in 0..<n { var x = tape[(seam + at) * 2], y = tape[(seam + at) * 2 + 1]; let left = len - at; if left <= seam { let g = Float(seam - left + 1) / Float(seam + 1), k = (seam - left) * 2; x += (tape[k] - x) * g; y += (tape[k + 1] - y) * g }; a[i] = x; b[i] = y; at += 1; if at >= len { at = 0 } } }
+    private func stretch(_ n: Int) { guard let u = unit else { memset(l, 0, n * 4); memset(r, 0, n * 4); return }; abl[0] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(n * 4), mData: l); abl[1] = AudioBuffer(mNumberChannels: 1, mDataByteSize: UInt32(n * 4), mData: r); var ts = AudioTimeStamp(); ts.mSampleTime = stamp; ts.mFlags = .sampleTimeValid; var fl = AudioUnitRenderActionFlags(); stamp += Double(n); if AudioUnitRender(u, &fl, &ts, 0, UInt32(n), abl.unsafeMutablePointer) != noErr { memset(l, 0, n * 4); memset(r, 0, n * 4) } }
+    /// Returns its sound for this block, after its channel, or nil when it is empty.
+    func run(_ n: Int, _ feed: (UnsafeMutablePointer<Float>, UnsafeMutablePointer<Float>) -> Void) -> (UnsafeMutablePointer<Float>, UnsafeMutablePointer<Float>)? {
+        guard len > 0 else { strip.shown = 0; return nil }
+        if plain != (abs(rate - 1) < 1e-6) { plain.toggle(); strip.gate = 0; if plain { at = ((at - lag) % len + len) % len } else { if let u = unit { AudioUnitReset(u, kAudioUnitScope_Global, 0) }; var todo = lag; while todo > 0 { let k = min(todo, 4096); stretch(k); todo -= k } } }
+        plain ? read(l, r, n) : stretch(n); feed(l, r); strip.run(l, r, n); return (l, r)
+    }
+}
+
 /// The DJ mixer. One deck is Spotify itself; the other plays a loop of what was heard a moment ago, so the next song can be mixed over it.
 /// The last minute is kept in memory only, and only while the mixer is on. `run` works on the audio thread: no allocation, no blocking.
 final class Desk {
@@ -62,16 +87,20 @@ final class Desk {
     private var wr = 0, len = 0, at = 0, seam = 0, stamp = 0.0, duck = 1.0, plain = true      // plain: at its own tempo the loop is played as it is, because stretching blurs beats a little
     private let live: Strip, loop: Strip, fx: (live: Fx, loop: Fx), hits: Hits
     private var lock = os_unfair_lock(), next = DeskSettings(), fresh = false, set = DeskSettings()
+    private let more: [Extra]; private var moreOrder: [(kind: Int, len: Int, ago: Int)?] = [nil, nil], later: (live: FxSettings, loop: FxSettings, wait: Int)?, syncBeats: Double?
+    /// Where the headphones listen. Called on the audio thread with a deck before its volume.
+    var phones: ((UnsafeMutablePointer<Float>, UnsafeMutablePointer<Float>, Int) -> Void)?
+    private let cl: UnsafeMutablePointer<Float>, cr: UnsafeMutablePointer<Float>
     private var order = 0, sync: Double?, grabLen = 0, grabAgo = 0, move = 0          // guarded by `lock`: 1 take a loop, 2 stop it, 4 move inside it
     private var units: [AudioUnit?] = [nil, nil]; private var lag = [0, 0]; private(set) var failure: UnitFailure?
     private let abl = AudioBufferList.allocate(maximumBuffers: 2)
     init(_ fs: Double) {
         self.fs = fs; var p = 1; while Double(p) < 64 * max(fs, 8000) { p <<= 1 }; size = p; mask = p - 1; fx = (Fx(fs), Fx(fs)); hits = Hits(fs)
         past = calloc(p * 2, 4)!.assumingMemoryBound(to: Float.self); tape = calloc(p * 2, 4)!.assumingMemoryBound(to: Float.self)
-        l2 = .allocate(capacity: 8192); r2 = .allocate(capacity: 8192); l2.initialize(repeating: 0, count: 8192); r2.initialize(repeating: 0, count: 8192); live = Strip(fs); loop = Strip(fs)
+        l2 = .allocate(capacity: 8192); r2 = .allocate(capacity: 8192); l2.initialize(repeating: 0, count: 8192); r2.initialize(repeating: 0, count: 8192); live = Strip(fs); loop = Strip(fs); more = [Extra(fs), Extra(fs)]; cl = .allocate(capacity: 8192); cr = .allocate(capacity: 8192)
         for (i, k) in [kAudioUnitSubType_NewTimePitch, kAudioUnitSubType_Varispeed].enumerated() { open(i, k) }
     }
-    deinit { for u in units { if let u { AudioUnitUninitialize(u); AudioComponentInstanceDispose(u) } }; Darwin.free(past); Darwin.free(tape); l2.deallocate(); r2.deallocate(); Darwin.free(abl.unsafeMutablePointer) }
+    deinit { for u in units { if let u { AudioUnitUninitialize(u); AudioComponentInstanceDispose(u) } }; Darwin.free(past); Darwin.free(tape); l2.deallocate(); r2.deallocate(); cl.deallocate(); cr.deallocate(); Darwin.free(abl.unsafeMutablePointer) }
     private func open(_ i: Int, _ kind: OSType) {
         let ref = Unmanaged.passUnretained(self).toOpaque()
         switch openUnit(kind, fs, ref, { ref, _, _, _, frames, list in let d = Unmanaged<Desk>.fromOpaque(ref).takeUnretainedValue(), b = UnsafeMutableAudioBufferListPointer(list!); d.read(b[0].mData!.assumingMemoryBound(to: Float.self), b[1].mData!.assumingMemoryBound(to: Float.self), Int(frames)); return noErr }) {
@@ -81,6 +110,7 @@ final class Desk {
 
     // ---- the engine's queue
     func apply(_ s: DeskSettings) {
+        for i in 0..<2 { more[i].tempo(s.extraRate[i]) }
         os_unfair_lock_lock(&lock); next = s; fresh = true; os_unfair_lock_unlock(&lock)
         if let u = units[0] { AudioUnitSetParameter(u, kNewTimePitchParam_Rate, kAudioUnitScope_Global, 0, Float(s.rate), 0); AudioUnitSetParameter(u, kNewTimePitchParam_Pitch, kAudioUnitScope_Global, 0, Float(s.shift * 100), 0) }; if let u = units[1] { AudioUnitSetParameter(u, kVarispeedParam_PlaybackRate, kAudioUnitScope_Global, 0, Float(s.rate), 0) }
     }
@@ -89,9 +119,15 @@ final class Desk {
         let n = Int(seconds * fs), a = Int(max(0, ago) * fs); guard seconds >= 0.05, n + a + seamLen < min(wr, size - 16384), units[0] != nil else { return false }
         os_unfair_lock_lock(&lock); order = 1; grabLen = n; grabAgo = a; move = 0; os_unfair_lock_unlock(&lock); return true
     }
+    /// Keeps `seconds` of what was heard on deck 3 or 4 (0 or 1).
+    @discardableResult func keep(_ deck: Int, _ seconds: Double, ago: Double) -> Bool { guard deck == 0 || deck == 1, seconds >= 0.05, ago.isFinite else { return false }; let n = Int(seconds * fs), a = Int(max(0, ago) * fs); guard n <= more[deck].most, n + a + seamLen < min(wr, size - 16384) else { return false }; os_unfair_lock_lock(&lock); moreOrder[deck] = (1, n, a); os_unfair_lock_unlock(&lock); return true }
+    func clear(_ deck: Int) { guard deck == 0 || deck == 1 else { return }; os_unfair_lock_lock(&lock); moreOrder[deck] = (2, 0, 0); os_unfair_lock_unlock(&lock) }
+    func shift(_ deck: Int, _ seconds: Double) { guard deck == 0 || deck == 1, abs(seconds) < 60 else { return }; os_unfair_lock_lock(&lock); moreOrder[deck] = (3, Int(seconds * fs), 0); os_unfair_lock_unlock(&lock) }
+    /// New effects, `seconds` from now, to the sample.
+    func effects(_ a: FxSettings, _ b: FxSettings, in seconds: Double) { os_unfair_lock_lock(&lock); later = (a, b, Int(min(max(seconds, 0), 10) * fs)); os_unfair_lock_unlock(&lock) }
     func drop() { os_unfair_lock_lock(&lock); order = 2; os_unfair_lock_unlock(&lock) }
     /// Seconds until the next beat, for the effects that follow it.
-    func align(_ seconds: Double) { os_unfair_lock_lock(&lock); sync = seconds; os_unfair_lock_unlock(&lock) }
+    func align(_ seconds: Double, beats: Double? = nil) { os_unfair_lock_lock(&lock); sync = seconds; syncBeats = beats; os_unfair_lock_unlock(&lock) }
     /// How far the live deck's drums are ahead of the loop's, from the sound itself.
     func compare() -> (ahead: Double, sure: Double)? { len > 0 ? hits.compare() : nil }
     /// Jumps inside the loop, to line up bars.
@@ -99,7 +135,7 @@ final class Desk {
     private var seamLen: Int { Int(0.006 * fs) }
     var report: [String: Any] {
         let i = set.keep ? 0 : 1, p = len > 0 ? Double(((at - (plain ? 0 : Int(Double(lag[i]) * set.rate))) % len + len) % len) / fs : 0
-        var d: [String: Any] = ["on": true, "looping": len > 0, "len": Double(len) / fs, "phase": p, "heard": Double(min(wr, size)) / fs, "live": live.shown, "loop": len > 0 ? loop.shown : 0, "duck": duck]; if let f = failure { d["failed"] = f.step; d["code"] = Int(f.code) }; return d
+        var d: [String: Any] = ["on": true, "looping": len > 0, "len": Double(len) / fs, "phase": p, "heard": Double(min(wr, size)) / fs, "live": live.shown, "loop": len > 0 ? loop.shown : 0, "duck": duck, "extra": more.map { ["len": Double($0.len) / fs, "phase": $0.phase, "level": $0.len > 0 ? $0.strip.shown : 0] }]; if let f = failure { d["failed"] = f.step; d["code"] = Int(f.code) }; return d
     }
 
     // ---- the audio thread
@@ -115,7 +151,10 @@ final class Desk {
     private func take() {
         guard os_unfair_lock_trylock(&lock) else { return }; defer { os_unfair_lock_unlock(&lock) }
         if fresh { fresh = false; if next.keep != set.keep, let u = units[next.keep ? 0 : 1] { AudioUnitReset(u, kAudioUnitScope_Global, 0) }; set = next; live.want = set.live; loop.want = set.loop; fx.live.want = set.liveFx; fx.loop.want = set.loopFx }
-        if let s = sync { sync = nil; fx.live.align(s); fx.loop.align(s) }
+        for i in 0..<2 { more[i].strip.want = set.extra[i]; more[i].rate = set.extraRate[i] }
+        if let s = sync { sync = nil; fx.live.align(s, syncBeats); fx.loop.align(s, syncBeats); syncBeats = nil }
+        if let q = later { later = nil; fx.live.later(q.live, q.wait); fx.loop.later(q.loop, q.wait) }
+        for i in 0..<2 { if let o = moreOrder[i] { moreOrder[i] = nil; if o.kind == 1 { more[i].load(past, mask, wr - o.ago, o.len, seamLen, o.ago) } else if o.kind == 2 { more[i].len = 0 } else { more[i].skip(o.len) } } }
         if order == 1 {
             seam = seamLen; let from = wr - grabAgo - grabLen - seam
             for i in 0..<(grabLen + seam) { let k = ((from + i) & mask) * 2; tape[i * 2] = past[k]; tape[i * 2 + 1] = past[k + 1] }
@@ -140,10 +179,13 @@ final class Desk {
         if flowing { for i in 0..<n { let k = ((wr + i) & mask) * 2; past[k] = l[i]; past[k + 1] = r[i] }; wr += n }
         let looping = len > 0
         if looping { if plain { read(l2, r2, n) } else { render(set.keep ? 0 : 1, n) }; for i in 0..<n { hits.feed(Double(l[i] + r[i]), Double(l2[i] + r2[i])) } } else { memset(l2, 0, n * 4); memset(r2, 0, n * 4) }
+        let ear = set.cue; if ear > 0, phones != nil { memset(cl, 0, n * 4); memset(cr, 0, n * 4); func add(_ a: UnsafeMutablePointer<Float>, _ b: UnsafeMutablePointer<Float>) { for i in 0..<n { cl[i] += a[i]; cr[i] += b[i] } }; if ear == 1 || ear == 4 { add(l, r) }; if ear == 2 || ear == 4 { add(l2, r2) } }
+        let c3 = more[0].run(n) { a, b in if ear >= 3, self.phones != nil { for i in 0..<n { self.cl[i] += a[i]; self.cr[i] += b[i] } } }, c4 = more[1].run(n) { a, b in if ear >= 3, self.phones != nil { for i in 0..<n { self.cl[i] += a[i]; self.cr[i] += b[i] } } }
+        if ear > 0, let phones { phones(cl, cr, n) }
         live.run(l, r, n); fx.live.run(l, r, n); if looping { loop.run(l2, r2, n) }; fx.loop.run(l2, r2, n)      // the loop's effects may still ring after the loop has ended
         let back = 1 / (0.25 * fs)
         for i in 0..<n {
-            let x = Double(l[i]) + Double(l2[i]), y = Double(r[i]) + Double(r2[i])
+            var x = Double(l[i]) + Double(l2[i]), y = Double(r[i]) + Double(r2[i]); if let c3 { x += Double(c3.0[i]); y += Double(c3.1[i]) }; if let c4 { x += Double(c4.0[i]); y += Double(c4.1[i]) }
             // Two songs together can be too loud. The level is pulled down at once and comes back slowly; it is never pushed up.
             let top = max(abs(x), abs(y)) * duck; if top > 0.98 { duck *= 0.98 / top } else if duck < 1 { duck = min(1, duck + (1 - duck) * back * 4 + 1e-9) }
             l[i] = Float(x * duck); r[i] = Float(y * duck)

@@ -6,8 +6,14 @@ export const isLight = () => document.documentElement.classList.contains('sig-li
 export const series = i => SERIES[isLight() ? 'light' : 'dark'][i] ?? css('--spice-misc')
 const nice = max => { if (!(max > 0)) return 1; const p = 10 ** Math.floor(Math.log10(max)); return [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= max) }
 
+// One listener for every chart. It holds them loosely, so a chart whose page is gone can be cleared from memory even if nobody stopped it.
+const drawn = new Set(); let listening = false
+function recolor() { for (const r of drawn) { const c = r.deref(); c?.box.isConnected ? c.go() : c || drawn.delete(r) } }
 /** Redraws a chart when its box changes size or the colors change. Returns a cleanup. */
-export function fit(box, draw) { let w = 0, t = 0; const go = () => { if (box.clientWidth) draw(box.clientWidth, box.clientHeight) }, ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - w) < 2 && Math.abs(box.clientHeight - t) < 2) return; w = box.clientWidth; t = box.clientHeight; go() }); ro.observe(box); addEventListener('signal:colors', go); go(); return () => { ro.disconnect(); removeEventListener('signal:colors', go) } }
+export function fit(box, draw) {
+  let w = 0, t = 0; const go = () => { if (box.clientWidth) draw(box.clientWidth, box.clientHeight) }, ro = new ResizeObserver(() => { if (Math.abs(box.clientWidth - w) < 2 && Math.abs(box.clientHeight - t) < 2) return; w = box.clientWidth; t = box.clientHeight; go() }), me = box.chart = { box, go }, ref = new WeakRef(me)
+  if (!listening) { listening = true; addEventListener('signal:colors', recolor) } drawn.add(ref); for (const r of drawn) if (!r.deref()) drawn.delete(r); ro.observe(box); go(); return () => { ro.disconnect(); drawn.delete(ref) }
+}
 
 /** One line or filled area per measure, one shared scale. points: [{ label, value|null }]. Gaps in the data stay gaps. */
 export function lineChart(points, { area = true, format = num, height = 150, onclick, marks = [], from0 = true, name = '', axis = format } = {}) {

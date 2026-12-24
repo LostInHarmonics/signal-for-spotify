@@ -159,7 +159,7 @@ export function audioStatus({ link, helper, data, health, audio, dev }) {
     ['Sample rate', [
       ['Output device', dev?.name ? `${dev.name}, ${khz(dev.fs)}` : on ? 'None' : unknown, dev?.name ? 'ok' : 'unknown', 'The rate your output runs at'],
       ['Spotify’s sound', h ? f.tap ? `${khz(f.tap)}, ${f.channels} ${f.channels === 1 ? 'channel' : 'channels'}` : 'Not in use' : unknown, h ? f.tap ? 'ok' : 'idle' : 'unknown', 'The rate macOS hands Spotify’s sound over at. Spotify’s files are usually 44.1 kHz'],
-      ['Working rate', h ? f.work ? khz(f.work) : 'Not in use' : unknown, h ? f.work ? 'ok' : 'idle' : 'unknown', 'The rate the graphs, EQ and pitch run at'],
+      ['Working rate', h ? f.work ? khz(f.work) : 'Not in use' : unknown, h ? f.work ? 'ok' : 'idle' : 'unknown', 'The rate the graphs, equalizer and pitch run at'],
       ['Portion', h ? f.frames && f.work ? `${f.frames} samples, ${(f.frames / f.work * 1000).toFixed(0)} ms` : 'Not in use' : unknown, h ? f.frames ? 'ok' : 'idle' : 'unknown', 'How much sound is handled at a time'],
       ['macOS', h?.os ?? unknown, h ? 'ok' : 'unknown', 'The version Signal Audio runs on'],
     ]],
@@ -167,8 +167,8 @@ export function audioStatus({ link, helper, data, health, audio, dev }) {
       ['State', !on ? unknown : data?.status ?? 'Starting', !on ? 'unknown' : failed ? 'bad' : running ? 'ok' : 'idle', 'What Signal Audio says it is doing'],
       ['Spotify heard', !h ? unknown : h.heard ? 'Yes' : 'Not yet', !h ? 'unknown' : h.heard ? 'ok' : 'idle', 'Processing starts only after real sound has come through, so a missing permission can’t mute Spotify'],
       ['Your sound is changed', !on ? unknown : !wants ? 'No, listening only' : audio.bypass ? 'No, comparing with the original' : data?.on && running ? 'Yes' : 'Not at the moment', !on ? 'unknown' : wants && data?.on && running && !audio.bypass ? 'ok' : 'idle', 'Whether EQ, crossfeed and pitch are applied right now'],
-      ['EQ and preamp', `${bands ? `${bands} ${bands === 1 ? 'band' : 'bands'}` : 'Flat'}, ${audio.preamp ? `${audio.preamp > 0 ? '+' : ''}${audio.preamp.toFixed(1)} dB` : 'no preamp'}`, wants ? 'ok' : 'idle', 'Set on the EQ & pitch page'],
-      ['Crossfeed and pitch', `${audio.crossfeed ? `${Math.round(audio.crossfeed * 100)}%` : 'Off'}, ${audio.pitch ? `${audio.pitch > 0 ? '+' : ''}${audio.pitch.toFixed(1)} semitones` : 'original pitch'}`, wants && audio.pitch && p.ready === false ? 'bad' : wants ? 'ok' : 'idle', 'Set on the EQ & pitch page'],
+      ['EQ and preamp', `${bands ? `${bands} ${bands === 1 ? 'band' : 'bands'}` : 'Flat'}, ${audio.preamp ? `${audio.preamp > 0 ? '+' : ''}${audio.preamp.toFixed(1)} dB` : 'no preamp'}`, wants ? 'ok' : 'idle', 'Set on the Equalizer and Effects pages'],
+      ['Crossfeed and pitch', `${audio.crossfeed ? `${Math.round(audio.crossfeed * 100)}%` : 'Off'}, ${audio.pitch ? `${audio.pitch > 0 ? '+' : ''}${audio.pitch.toFixed(1)} semitones` : 'original pitch'}`, wants && audio.pitch && p.ready === false ? 'bad' : wants ? 'ok' : 'idle', 'Set on the Equalizer and Effects pages'],
       ['Samples cut at full scale', data?.gain?.cut == null ? on ? 'None counted' : unknown : String(data.gain.cut), data?.gain?.cut ? 'bad' : on ? 'ok' : 'unknown', 'Counted since processing last started. More than a few means the preamp is too high'],
     ]],
   ]
@@ -176,17 +176,6 @@ export function audioStatus({ link, helper, data, health, audio, dev }) {
 /** The same as text, for a bug report. Holds no names: the output device is left out. */
 export const statusText = groups => groups.map(([t, rows]) => `${t}\n${rows.map(([n, v, s]) => `  ${n}: ${n === 'Output device' ? v.replace(/^.*, (?=[\d.]+ kHz$|Not known)/, '') : v}${s === 'bad' ? '  <-- problem' : ''}`).join('\n')}`).join('\n\n')
 
-/** The steps the sound goes through, for the line at the top of the page. */
-export function signalPath({ source, audio, dev, on, pitchReady = true }) {
-  const s = (v, d = 1) => (v > 0 ? '+' : '') + v.toFixed(d), out = [['Source', source || 'Spotify']], bands = audio.bands.filter(b => b.on && b.gain).length
-  if (on) {
-    if (audio.bypass) out.push(['EQ', 'bypassed at equal loudness'])
-    else { if (audio.preamp) out.push(['Preamp', `${s(audio.preamp)} dB`]); if (bands) out.push(['EQ', `${bands} ${bands === 1 ? 'band' : 'bands'}`]); if (audio.crossfeed) out.push(['Crossfeed', `${Math.round(audio.crossfeed * 100)}%`]) }
-    if (audio.pitch) out.push(['Pitch', pitchReady ? `${s(audio.pitch)} semitones` : 'not available'])
-  }
-  if (dev?.name) out.push(['Output', `${dev.name}${dev.transport === 'bluetooth' ? ' over Bluetooth' : ''}${dev.fs ? `, ${dev.fs / 1000} kHz` : ''}`])
-  return out
-}
 
 // ---- slower playback
 /** What an update from Spotify means for the seconds still waiting to be heard: 'none', 'next' (the song ended by itself, keep them) or 'jump' (the listener went somewhere else, drop them). Times in ms. */
@@ -201,7 +190,7 @@ export const canGoBack = (position, back, faded) => position / 1000 >= back + 1.
 export const heardAt = (clock, now, duration = Infinity) => Math.min(Math.max(0, clock.pos + (clock.paused ? 0 : (now - clock.at) * clock.rate)), duration)
 
 // ---- studio: stems, tape, reverb, graphic EQ
-export const STUDIO = { on: false, bypass: false, stems: false, vocals: 1, drums: 1, bass: 1, other: 1, tape: 0, wow: 0, flutter: 0, width: 1, mid: [0, 0, 0], side: [0, 0, 0], graphic: false, bands: Array(31).fill(0), reverb: 0, decay: 2.5, room: 0.6, damp: 0.4, pre: 20, reverse: 0, reverseTime: 0.8, room2: false }
+export const STUDIO = { on: false, bypass: false, roomMix: 1, stems: false, vocals: 1, drums: 1, bass: 1, other: 1, tape: 0, wow: 0, flutter: 0, width: 1, mid: [0, 0, 0], side: [0, 0, 0], graphic: false, bands: Array(31).fill(0), reverb: 0, decay: 2.5, room: 0.6, damp: 0.4, pre: 20, reverse: 0, reverseTime: 0.8, room2: false }
 /** The middle of each graphic EQ band, as printed on real ones. */
 export const THIRDS = ['20', '25', '31', '40', '50', '63', '80', '100', '125', '160', '200', '250', '315', '400', '500', '630', '800', '1k', '1.25k', '1.6k', '2k', '2.5k', '3.15k', '4k', '5k', '6.3k', '8k', '10k', '12.5k', '16k', '20k']
 /** One-click sounds. `speed` and `keep` belong to the speed control, the rest to the studio. */
@@ -221,3 +210,44 @@ export function rememberFor(store, key, value, most = 500) { const { [key]: _, .
 /** The headphone list of AutoEq: [{ name, by, path }]. */
 export function parseHeadphones(text) { const out = []; for (const m of text.matchAll(/^- \[(.+?)\]\(\.\/(.+)\) by (.+)$/gm)) out.push({ name: m[1], path: m[2], by: m[3] }); return out }
 export function findHeadphones(list, query, most = 12) { const words = query.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return []; return list.filter(x => { const n = x.name.toLowerCase(); return words.every(w => n.includes(w)) }).sort((a, b) => a.name.length - b.name.length || a.name.localeCompare(b.name)).slice(0, most) }
+
+// ---------- the last stage (audio-helper/master.swift)
+export const MASTER = { on: false, bypass: false, comp: { on: false, threshold: -18, ratio: 2, attack: 15, release: 150, knee: 6, makeup: 0 }, multi: false, bands: Array.from({ length: 4 }, () => ({ threshold: -24, ratio: 2, gain: 0 })), splits: [120, 1000, 6000],
+  dyn: [[90, 1, -24, -4], [350, 1.2, -28, -4], [3200, 1.4, -34, -5], [7500, 2, -40, -6]].map(([freq, q, threshold, range]) => ({ on: false, freq, q, threshold, range, attack: 5, release: 120 })), limit: { on: true, ceiling: -1, release: 120 }, binaural: false, angle: 30, room: 0.25, delayL: 0, delayR: 0, trimL: 0, trimR: 0, mono: false, freeze: 0 }
+/** Saved settings may be older or damaged: whatever is missing comes from MASTER. */
+export const cleanMaster = m => ({ ...structuredClone(MASTER), ...m, comp: { ...MASTER.comp, ...m?.comp }, limit: { ...MASTER.limit, ...m?.limit }, bands: MASTER.bands.map((b, i) => ({ ...b, ...m?.bands?.[i] })), dyn: MASTER.dyn.map((d, i) => ({ ...d, ...m?.dyn?.[i] })), splits: m?.splits?.length === 3 ? m.splits : MASTER.splits, bypass: false, mono: false, freeze: 0 })
+/** What the helper gets. Comparing keeps the stage running with nothing in it, so switching never clicks. */
+export const masterPayload = m => m.bypass ? { on: m.on, limit: { on: false } } : (({ bypass, ...r }) => r)(m)
+export const DYNAMICS = {
+  'Night listening': { comp: { on: true, threshold: -32, ratio: 3, attack: 20, release: 300, knee: 12, makeup: 5 }, limit: { on: true, ceiling: -1, release: 200 } },
+  'Even out': { multi: true, bands: [{ threshold: -26, ratio: 2, gain: 0 }, { threshold: -28, ratio: 1.6, gain: 0 }, { threshold: -30, ratio: 1.6, gain: 0 }, { threshold: -34, ratio: 2, gain: 0 }] },
+  'Tame harshness': { dyn: [{ on: false }, { on: false }, { on: true, freq: 3200, q: 1.4, threshold: -34, range: -5 }, { on: true, freq: 7500, q: 2, threshold: -40, range: -6 }] },
+  'Speakers on headphones': { binaural: true, angle: 30, room: 0.3 },
+}
+/** A preset starts from the resting stage, so two presets never add up; channel settings are about your ears or speakers and stay. */
+export const applyDynamics = (m, p) => ({ ...cleanMaster(p), on: true, delayL: m.delayL, delayR: m.delayR, trimL: m.trimL, trimR: m.trimR })
+/** Level out for a level in, both dB, before makeup. The same curve as Squeeze in master.swift. */
+export function squeeze(level, { threshold, ratio, knee }) { const x = level - threshold, s = 1 - 1 / ratio; return level - (knee > 0 && Math.abs(x) < knee / 2 ? s * (x + knee / 2) ** 2 / (2 * knee) : Math.max(0, x) * s) }
+/** Every step from the file to your ears: { id, name, does, on, ms }. Only says what is known. */
+export function chain({ source, playing, exact, speed = 1, desk = false, studio = {}, craft = {}, audio = {}, master = {}, live = {}, late = {}, dev, on, match }) {
+  const db = v => `${v > 0 ? '+' : ''}${Number(v).toFixed(1)} dB`, fx = [studio.stems && 'song taken apart', studio.graphic && '31-band EQ', studio.room2 && craft.room && 'imported response', studio.tape > 0 && 'tape', (studio.wow > 0 || studio.flutter > 0) && 'wow and flutter', studio.reverb > 0 && 'reverb', studio.reverse > 0 && 'reverse reverb', studio.width !== undefined && studio.width !== 1 && 'width'].filter(Boolean)
+  const eq = audio.enabled ? [audio.preamp && `preamp ${db(audio.preamp)}`, audio.bands?.some(b => b.on) && `${audio.bands.filter(b => b.on).length}-band EQ`, audio.crossfeed > 0 && 'crossfeed', audio.pitch && `pitch ${audio.pitch > 0 ? '+' : ''}${audio.pitch}`].filter(Boolean) : []
+  const last = master.on && !master.bypass ? [master.dyn?.some(d => d.on) && 'dynamic EQ', master.multi && 'multiband', master.comp?.on && `compressor${live.comp < -0.05 ? ` ${db(live.comp)}` : ''}`, master.freeze > 0 && 'freeze', master.binaural && 'speaker simulation', master.mono && 'mono', (master.delayL || master.delayR) && 'channel delay', live.guarded && `limiter${live.limit < -0.05 ? ` ${db(live.limit)}` : ''}`].filter(Boolean) : []
+  return [
+    { id: 'file', name: 'Stream', does: source ?? 'Quality not known', on: true, ms: null },
+    { id: 'spotify', name: 'Spotify', does: !playing ? 'Not playing' : exact === '16' ? 'Unchanged, 16-bit' : exact === '24' ? 'Unchanged, 24-bit' : exact === 'changed' ? 'Volume, normalization or conversion changed it' : 'Checking…', on: true, warn: playing && exact === 'changed', ms: null },
+    { id: 'slow', name: 'Speed', does: speed < 1 ? `${speed.toFixed(2)}×` : 'Normal', on: speed < 1, ms: speed < 1 ? late.slow : 0 },
+    { id: 'desk', name: 'Decks', does: desk ? 'Mixing' : 'Off', on: !!desk, ms: 0 },
+    { id: 'studio', name: 'Effects', does: studio.on && !studio.bypass ? fx.join(', ') || 'Nothing changed' : 'Off', on: !!(studio.on && !studio.bypass && fx.length), ms: late.studio ?? 0 },
+    { id: 'eq', name: 'Equalizer', does: audio.bypass ? 'Comparing with the original' : eq.join(', ') || 'Off', on: !!eq.length && !audio.bypass, ms: 0 },
+    { id: 'master', name: 'Dynamics', does: master.on && master.bypass ? 'Comparing with the original' : last.join(', ') || (master.on ? 'Nothing changed' : 'Off'), on: !!last.length, ms: late.master ?? 0 },
+    { id: 'out', name: dev?.name ?? 'Output', does: [dev?.fs && `${dev.fs / 1000} kHz`, dev?.transport === 'bluetooth' && 'Bluetooth compresses it again', match === 'matched' && 'matched to the music', !on && 'untouched by Signal'].filter(Boolean).join(', ') || 'Not known', on: true, warn: dev?.transport === 'bluetooth', ms: (late.buffer ?? 0) + (late.device ?? 0) || null },
+  ]
+}
+/** Why Spotify's output is not bit-exact, from what can be seen. */
+export function whyChanged({ volume, normalize, crossfade, automix, eq, fs, rate }) { const hz = rate || 44100; return [volume != null && volume < 0.999 && 'Spotify’s volume is below 100%', normalize && 'volume normalization is on', eq && 'Spotify’s own equalizer is on', (crossfade || automix) && 'crossfade or Automix blends songs together', fs && Math.abs(fs / hz - 1) > 1e-6 && `the output runs at ${fs / 1000} kHz, but this music is ${hz / 1000} kHz`].filter(Boolean) }
+
+/** Puts values into a text like “{song} · {bpm} BPM”. A piece between separators (· | , – - or brackets) that needs an unknown value is left out whole. */
+export function fillText(text, values) {
+  const parts = String(text ?? '').split(/(\s*[·|•]\s*|\s+[–-]\s+|,\s*)/), out = []; for (let i = 0; i < parts.length; i += 2) { const names = [...parts[i].matchAll(/\{(\w+)\}/g)].map(m => m[1]); if (names.some(n => values[n] === undefined || values[n] === null || values[n] === '')) continue; const s = parts[i].replace(/\{(\w+)\}/g, (_, n) => values[n]); if (!s.trim()) continue; out.push(out.length ? parts[i - 1] + s : s) } return out.join('').trim()
+}

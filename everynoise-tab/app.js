@@ -40,7 +40,9 @@ async function enRunScan() {
   } finally { if (!/stopped/.test(enScan.note)) enScan.note = ''; enScan.on = false; enSaveHeat(); enScan.tell() }
 }
 
-function enMount(root) {
+function enMount(section) {
+  const home = section.closest('.Root__main-view'), outer = home ? document.createElement('section') : section; if (home) { outer.className = 'sig-app sig-lift'; outer.setAttribute('aria-label', 'Genre map'); home.append(outer) }      // beside Spotify's scroll area (see src/app/ui.mjs, lift)
+  const root = document.createElement('div'), head = document.createElement('header'), h1 = document.createElement('h1'); root.className = 'en-root'; head.className = 'sig-head'; h1.textContent = 'Genre map'; outer.replaceChildren(root); let unnav = null; const front = () => { unnav ??= window.__space?.nav(outer, 'everynoise') }; front(); window.addEventListener('signal:space-ready', front)
   const P = Spicetify.Platform, el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e }
   const button = (text, label, fn, cls = '') => { const b = el('button', 'en-btn ' + cls, text); b.type = 'button'; if (label) { b.title = label; b.setAttribute('aria-label', label) } b.onclick = fn; return b }
   const bar = el('div', 'en-bar'), box = el('div', 'en-search'), input = el('input'), drop = el('div', 'en-drop'), scroll = el('div', 'en-scroll'), map = el('div', 'en-map'), card = el('div', 'en-card')
@@ -77,7 +79,9 @@ function enMount(root) {
   const passes = g => { const i = g.i; if (show.rank && !(g.rank <= show.rank)) return false; if (!data) return true; if (show.size && !(data.size[i] >= show.size)) return false; const k = data.known[i]; if (k < show.known || (show.which === 'known' && !k) || (show.which === 'new' && k)) return false; if (!show.level) return true; const s = share(i); return show.level === 'next' ? data.size[i] >= 20 && k >= 3 && [0.1, 0.25, 0.5, 0.75, 0.9, 1].some(t => { const m = Math.ceil(data.size[i] * t) - k; return m > 0 && m <= Math.max(1, data.size[i] * 0.02) }) : s >= +show.level }
   async function readData() { if (data || !engine()) return; try { const d = await engine()('genres', {}), at = new Map(d.slugs.map((s, i) => [s, i])), col = k => Float64Array.from(EN, g => d[k][at.get(g.slug)] ?? NaN); if (!root.isConnected) return; data = Object.fromEntries(['known', 'size', 'min', 'plays', 'eff', 'obscurity', 'found'].map(k => [k, col(k)])); weigh(); paintHeat() } catch { /* the older minutes view stays */ } }
   async function readNear() { if (view !== 'like' || !selected || !engine()) return; try { const r = await engine()('genreLike', { slug: selected.slug }), at = new Map(r.map(([s, v]) => [s, v])); near = EN.map(g => at.get(g.slug) ?? 0); weigh(); paintHeat() } catch { near = null } }
-  const mark = (n, g) => { const w = heat ? warm(g) : 0; if (heat) n.style.setProperty('--h', Math.round(w * 100) + '%'); n.classList.toggle('is-off', heat && !passes(g)); n.classList.toggle('is-warm', w > 0); n.classList.toggle('is-on', g === selected); n.classList.toggle('is-playing', g === playing) }
+  /** Genres you haven't explored have nothing to glow with, so when only those are shown they all stay readable. */
+  const plain = () => show.which === 'new' && view !== 'obscure' && view !== 'like'
+  const mark = (n, g) => { const w = heat ? plain() ? .6 : warm(g) : 0; if (heat) n.style.setProperty('--h', Math.round(w * 100) + '%'); n.classList.toggle('is-off', heat && !passes(g)); n.classList.toggle('is-warm', w > 0); n.classList.toggle('is-on', g === selected); n.classList.toggle('is-playing', g === playing) }
   const remark = () => live.forEach((n, i) => mark(n, EN[i]))
   const later = () => { frame ||= requestAnimationFrame(draw) }
   function setZoom(z, cx = scroll.clientWidth / 2, cy = scroll.clientHeight / 2) {
@@ -146,9 +150,9 @@ function enMount(root) {
   const recounted = () => { enLoadHeat(); if (heat) paintHeat() }; window.addEventListener('lab:recount', recounted); window.addEventListener('signal:colors', paintHeat)
   bar.children[1].after(heatBtn)
   const hintY = el('span', 'en-axis', '↑ mechanical, electric   ↓ organic   ← dense, atmospheric   → spiky, bouncy')
-  scroll.append(map); root.replaceChildren(bar, info, scroll, hintY, strip, card)
+  scroll.append(map); head.append(h1, bar); root.replaceChildren(head, info, scroll, hintY, strip, card); window.__space?.at('everynoise', '')
 
-  const main = root.closest('.Root__main-view') ?? root.parentElement
+  const main = outer.closest('.Root__main-view') ?? outer.parentElement
   const size = () => { root.style.height = `calc(${main.clientHeight}px / var(--sig-text, 1))`; if (heat) paintHeat(); if (Math.abs(scroll.clientWidth - sizedFor) > 40) { const first = !sizedFor; sizedFor = scroll.clientWidth; if (!first || !enSaved.zoom) return setZoom(fit()) } later() }
   zoom = enSaved.zoom || 1; root.style.height = `calc(${main.clientHeight}px / var(--sig-text, 1))`; const { x: x0 = 0, y: y0 = 0 } = enSaved; setZoom(enSaved.zoom || fit()); scroll.scrollTo(x0 * zoom, y0 * zoom); remember(); select(selected); draw(); paintHeat()
   const ro = new ResizeObserver(size); ro.observe(main)
@@ -158,13 +162,13 @@ function enMount(root) {
   document.addEventListener('visibilitychange', catchUp)
   tick(); const events = P.PlayerAPI?._events; events?.addListener('update', tick)
   return () => {
-    enScan.tell = () => {}; window.removeEventListener('lab:recount', recounted); window.removeEventListener('signal:colors', paintHeat); events?.removeListener('update', tick); document.removeEventListener('visibilitychange', catchUp); ro.disconnect(); cancelAnimationFrame(frame); scroll.removeEventListener('wheel', wheel)
+    unnav?.(); if (home) outer.remove(); window.removeEventListener('signal:space-ready', front); enScan.tell = () => {}; window.removeEventListener('lab:recount', recounted); window.removeEventListener('signal:colors', paintHeat); events?.removeListener('update', tick); document.removeEventListener('visibilitychange', catchUp); ro.disconnect(); cancelAnimationFrame(frame); scroll.removeEventListener('wheel', wheel)
     try { localStorage.setItem('everynoise:view', JSON.stringify(enSaved)) } catch {}
   }
 }
 function EveryNoise() {
   const R = Spicetify.React, ref = R.useRef(null)
   R.useLayoutEffect(() => enMount(ref.current), [])
-  return R.createElement('section', { className: 'en-root', ref, 'aria-label': 'Every Noise at Once' })
+  return R.createElement('section', { className: 'sig-app', ref, 'aria-label': 'Every Noise at Once' })
 }
 const render = () => Spicetify.React.createElement(EveryNoise)

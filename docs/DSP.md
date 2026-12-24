@@ -1,6 +1,6 @@
 # How the sound is measured and changed
 
-Signal Audio (`audio-helper/`) receives Spotify's sound through macOS's audio tap. The tap sits **after** Spotify has decoded the music, at the point where it leaves for the output device. The helper never touches files, streams or copy protection, and nothing is recorded: it holds at most the last 32,768 samples (0.7 s at 48 kHz) plus running totals. Lab (`lab-tab/`) shows the results.
+Signal Audio (`audio-helper/`) receives Spotify's sound through macOS's audio tap. The tap sits **after** Spotify has decoded the music, at the point where it leaves for the output device. The helper never touches files, streams or copy protection, and nothing is recorded: it holds at most the last 32,768 samples (0.7 s at 48 kHz) plus running totals. Signal's sound pages (`lab-tab/`) show the results.
 
 What this means for the numbers: they describe what Spotify plays, including its volume slider, normalization, equalizer and crossfade. What happens later (Bluetooth compression, the amplifier, the speakers, the room) can't be seen.
 
@@ -107,7 +107,7 @@ Spotify's player only accepts a speed for podcasts. For songs, the helper keeps 
 
 One deck is Spotify; the other plays a loop taken from the last minute, kept in memory while the mixer is on. A loop's end fades into what came before its start, so the seam can't be heard, and at its own tempo it isn't stretched at all. Beats are lined up by Spotify's beat marks, then corrected by comparing when kicks and hats really hit on both decks, if they agree clearly enough. When both songs together would pass full scale, the level is pulled down at once and returns slowly.
 
-## Studio
+## Effects
 
 Order: stems, wow and flutter, 31 bands, middle and sides, tape, room correction, reverse reverb, reverb.
 
@@ -115,6 +115,28 @@ Order: stems, wow and flutter, 31 bands, middle and sides, tape, room correction
 - **Equalizers** first take off as much as the largest boost adds, so nothing gets louder.
 - **Room correction** is exact convolution with your file (up to 2 seconds), turned down so that no single tone comes out louder than it went in.
 - **Loudness** is compared with the original all the time, and anything reverb adds on top is taken off again.
+
+## Dynamics
+
+The last stage before your ears, in this order: dynamic equalizer, four bands, compressor, headphone simulation, channel tools, limiter.
+
+- **Compressors** follow the peak level of both channels together, so the picture doesn't shift, and bend softly over the knee. The four bands are split with fourth-order crossovers and line up again when nothing is being turned down.
+- **The limiter** looks 4 ms ahead and watches the peaks between samples too. Everything that can make the sound louder brings it along. The whole stage always adds the same 4 ms, so switching a part on or off never makes the sound jump.
+- **Speakers in a room** gives each ear both channels, with the delay and shadow of a head and a little room.
+- **Spectral freeze** keeps one moment going with overlapping pieces of it, each with new phases, so it doesn't sound like a loop.
+- **Mono check.** Compares what both channels lose when they are added together, in bass, middle and treble.
+
+## Untouched playback
+
+Music from a 16- or 24-bit file sits on a fixed grid of values. Any change of volume, equalizer or sample rate moves it off. If every sample is on the grid, Spotify passed the bits on unchanged. This says nothing about what macOS or the headphones do afterwards.
+
+**Match the output to the music's sample rate** sets the output device to the music's own rate, or an exact multiple, while it plays, and puts the old one back afterwards. The old rate is also kept in a file, so it comes back even if Signal Audio was stopped in between.
+
+**Measure** sends silent test tones and a click through a copy of your current settings. Distortion counts harmonics 2 to 10; everything else includes noise and reverb tails.
+
+## Voices and pitch
+
+Shifting the pitch also moves the resonances of the throat, which is what makes a raised voice sound tiny. **Keep voices natural** finds the smooth outline of each short stretch of sound and bends it back, leaving the notes where they are.
 
 ## Instruments
 
@@ -127,9 +149,12 @@ Port 47613 accepts only Spotify's page (by origin) and port 47614 only programs 
 | From | Message | Meaning |
 |---|---|---|
 | Page | `{key, listen, settings, analysis}` | First message. `listen: false` keeps the line open without any audio |
-| Page | `{watch: true/false}` | Whether meters are on screen. When false, measuring goes on but readings are not sent 25 times a second |
+| Page | `{watch: true/false}` | Whether meters are on screen. When false, measuring goes on but readings are not sent |
+| Page | `{every: seconds}` | How often the open page needs a reading, from 0.04 to 1. The quickest page decides |
+| Page | `{ease: 1 to 4}` | Battery care: how much slower readings may come |
+| Page | `{master: {...}}`, `{match: {on, rate}}`, `{bench: 1}`, `{cue: {uid, gain}}`, `{vitals: true/false}` | Dynamics; matching the output's rate; the silent measurement; the headphone output; what everything costs |
 | Page | `{playing: true/false}` | Whether a song is playing. After 8 seconds of false, the helper lets go of the sound device |
-| Page | `{analysis: {on, scope, sides, fft, window, smooth, average, fall}}` | Which graphs to work out. Off when Lab or the window is hidden |
+| Page | `{analysis: {on, scope, sides, fft, window, smooth, average, fall}}` | Which graphs to work out. Off when no sound page is open or the window is hidden |
 | Page | `{slow: {rate, keep}}`, `{moved: seconds}`, `{jumped: 1}` | Slower playback; Spotify was moved back; the listener went elsewhere |
 | Page | `{desk: {...}}`, `{deck: {grab, ago, skip, drop, align, compare}}` | DJ mixer settings; one-time actions |
 | Page | `{studio: {...}}`, `{room: {l, r, rate}}` | Studio settings; a room response as base64 floats |
@@ -163,7 +188,7 @@ Measured on this Mac (Apple silicon), as processor time per second of 48 kHz ste
 | Heaviest settings | 22 ms | 2.2% |
 | 12 EQ bands, crossfeed and pitch | 4 ms | 0.4% |
 | Taking a song apart | 50 ms, plus the neural engine | 5% |
-| Everything else in Studio at once | 11 ms | 1.1% |
+| Everything else on the Effects page at once | 11 ms | 1.1% |
 | DJ mixer with a loop | 1 ms | 0.1% |
 | Recognizing instruments | 6 ms | 0.6% |
 
@@ -177,10 +202,10 @@ zsh audio-helper/test/run.sh
 node --test 'lab-tab/test/*.test.mjs'
 ```
 
-The page check opens Lab in a separate headless Chrome, outside Spotify:
+The pages are checked outside Spotify with a made-up song:
 
 ```bash
-node lab-tab/test/page/run.mjs
+node tools/demo/check.mjs /tmp/pages 1400,980,700 lab dark
 ```
 
 None of them make a sound or touch the installed app.

@@ -30,10 +30,11 @@ if xcode-select -p >/dev/null 2>&1 && python3 --version >/dev/null 2>&1; then go
 A=$(sed -n 's/^spotify_path *= *//p' "$C/config-xpui.ini" 2>/dev/null | head -1); A="${A%/Contents/Resources}"; [ -n "$A" ] || A=/Applications/Spotify.app
 if [ -d "$A" ]; then w=$(defaults read "$A/Contents/Info.plist" CFBundleShortVersionString 2>/dev/null || echo unknown); if command -v node >/dev/null; then t=$(node tools/compat.mjs --brief "$A" 2>/dev/null) && good "Spotify $w: $t" || warn "Spotify $w: ${t:-could not be examined}. See docs/COMPATIBILITY.md"; else warn "Spotify $w could not be examined without Node.js"; fi; else miss "the Spotify app from spotify.com (not the App Store version)"; fi
 [ -s "$HOME/Library/Application Support/Spotify/prefs" ] && good "Spotify has been opened" || miss "Spotify's settings: open Spotify, sign in, then quit it"
+if pgrep -xq Spotify && [ "$(osascript -e 'tell application "Spotify" to return player state as string' 2>/dev/null)" = playing ]; then miss "a pause: music is playing, and installing would cut it off. Pause Spotify, then run this again"; fi
 [ -z "$NOISE" ] || { [ -s "$NOISE/index.html" ] && [ -s "$NOISE/list.html" ] && good "Every Noise pages" || miss "index.html and list.html in $NOISE (see docs/INSTALL.md)"; }
 [ -z "$NAME" ] || [[ "$NAME" =~ '^[A-Za-z0-9._-]+$' ]] || miss "a stats.fm name of letters, digits, dots, dashes or underscores"
 grep -q "^\[$SCHEME\]" spotify-signal/Signal/color.ini || miss "a color scheme called $SCHEME"
-want=(dj dna lab ${NOISE:+everynoise}); for x in ${(f)"$(strangers $want)"}; do miss "a free place: ~/.config/spicetify/$x belongs to something else. Rename or remove it first"; done
+want=(dj dna lab space ${NOISE:+everynoise}); for x in ${(f)"$(strangers $want)"}; do miss "a free place: ~/.config/spicetify/$x belongs to something else. Rename or remove it first"; done
 [ ! -f "$UNDO/ready" ] || miss "a finished state: an earlier installation was cut off. Run ./install.sh --undo first"
 [ $bad = 0 ] || { echo; echo "Nothing was changed. Fix what is missing and run this again."; exit 1; }
 [ -z "$CHECK" ] || { echo; echo "This Mac is ready. Nothing was changed."; exit 0; }

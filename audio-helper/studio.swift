@@ -8,14 +8,14 @@ struct StudioSettings: Equatable {
     var tape = 0.0, wow = 0.0, flutter = 0.0, width = 1.0, mid = [0.0, 0.0, 0.0], side = [0.0, 0.0, 0.0]
     var graphic = false, bands = [Double](repeating: 0, count: 31)
     var reverb = 0.0, decay = 2.5, room = 0.6, damp = 0.4, pre = 20.0      // decay in seconds, pre-delay in ms
-    var reverse = 0.0, reverseTime = 0.8, room2 = false                    // room2: use the imported room correction
+    var reverse = 0.0, reverseTime = 0.8, room2 = false, roomMix = 1.0     // room2: use the imported response; roomMix: 1 = only through it (correction), less = blended in (reverb)
     init() {}
     init(_ j: [String: Any]) {
         func n(_ k: String, _ a: Double, _ b: Double, _ d: Double) -> Double { guard let v = j[k] as? Double, v.isFinite else { return d }; return min(max(v, a), b) }
         func l(_ k: String, _ count: Int, _ most: Double) -> [Double] { guard let v = j[k] as? [Double], v.count == count else { return [Double](repeating: 0, count: count) }; return v.map { $0.isFinite ? min(max($0, -most), most) : 0 } }
         on = j["on"] as? Bool ?? false; bypass = j["bypass"] as? Bool ?? false; stems = j["stems"] as? Bool ?? false; graphic = j["graphic"] as? Bool ?? false; room2 = j["room2"] as? Bool ?? false
         vocals = n("vocals", 0, 1, 1); drums = n("drums", 0, 1, 1); bass = n("bass", 0, 1, 1); other = n("other", 0, 1, 1); tape = n("tape", 0, 1, 0); wow = n("wow", 0, 1, 0); flutter = n("flutter", 0, 1, 0); width = n("width", 0, 2, 1)
-        mid = l("mid", 3, 12); side = l("side", 3, 12); bands = l("bands", 31, 12); reverb = n("reverb", 0, 1, 0); decay = n("decay", 0.2, 12, 2.5); room = n("room", 0, 1, 0.6); damp = n("damp", 0, 1, 0.4); pre = n("pre", 0, 250, 20); reverse = n("reverse", 0, 1, 0); reverseTime = n("reverseTime", 0.2, 1.5, 0.8)
+        mid = l("mid", 3, 12); side = l("side", 3, 12); bands = l("bands", 31, 12); reverb = n("reverb", 0, 1, 0); decay = n("decay", 0.2, 12, 2.5); room = n("room", 0, 1, 0.6); damp = n("damp", 0, 1, 0.4); pre = n("pre", 0, 250, 20); reverse = n("reverse", 0, 1, 0); roomMix = n("roomMix", 0, 1, 1); reverseTime = n("reverseTime", 0.2, 1.5, 0.8)
     }
 }
 
@@ -151,7 +151,7 @@ final class Studio {
     private(set) var stems: Stems?; private var roomFix: Convolver?, reverseFx: Convolver?, nextReverse: Convolver?, reverseLen = 0.0
     private let hall: Hall, tapeLine: Line, wait: Line, eq = UnsafeMutablePointer<Biquad>.allocate(capacity: 40)
     private var amount = (rev: 0.0, back: 0.0, tape: 0.0, wow: 0.0, flut: 0.0, width: 1.0), phase = (0.0, 0.0, 0.0), drift = 0.0, warm = (0.0, 0.0), duck = 1.0, head = 1.0, headWant = 1.0, live = [Bool](repeating: false, count: 40), msOn = false
-    private var kd = (Biquad(), Biquad()), kw = (Biquad(), Biquad()), eDry = 0.0, eWet = 0.0, fade = 0.0, dryGain = 1.0, trim = 1.0; private let dryWait: Line
+    private var kd = (Biquad(), Biquad()), kw = (Biquad(), Biquad()), eDry = 0.0, eWet = 0.0, fade = 0.0, dryGain = 1.0, trim = 1.0; private let dryWait: Line, beside = Line(Convolver.block + 8); private var blend = 1.0
     static let centers = (0..<31).map { 1000 * pow(10, (Double($0) - 17) / 10) }       // a third of an octave apart, 20 Hz to 20 kHz
     init(_ fs: Double) { self.fs = fs; hall = Hall(fs); tapeLine = Line(Int(0.05 * fs)); wait = Line(Int(1.7 * fs)); dryWait = Line(Int(2.4 * fs)); eq.initialize(repeating: Biquad(), count: 40); kd = Biquad.kWeighting(fs); kw = kd }
     deinit { eq.deallocate() }
@@ -198,7 +198,7 @@ final class Studio {
             for b in 0..<31 where live[b] { x = eq[b].left(x); y = eq[b].right(y) }
             if msOn || abs(amount.width - 1) > 1e-4 { var m = (x + y) / 2, s = (x - y) / 2; if msOn { for q in 31..<34 { m = eq[q].left(m) }; for q in 34..<37 { s = eq[q].left(s) } }; s *= amount.width; x = m + s; y = m - s }
             if amount.tape > 1e-4 { let d = 1 + amount.tape * 5, make = 1 / tanh(d) * 0.98; func bend(_ v: Double) -> Double { v + (tanh(v * d + 0.06 * amount.tape) * make - 0.06 * amount.tape * make - v) * min(1, amount.tape * 1.6) }; let g = 1 / (1 + amount.tape * 1.9); let p = bend(x), q = bend(y); let c = 1 - 0.55 * amount.tape; warm.0 += (p - warm.0) * c; warm.1 += (q - warm.1) * c; x = warm.0 * (1 - amount.tape + amount.tape * g * 1.4) * (1 - 0.16 * min(1, amount.tape * 4)); y = warm.1 * (1 - amount.tape + amount.tape * g * 1.4) * (1 - 0.16 * min(1, amount.tape * 4)) }
-            if roomFix != nil && set.room2 { let c = roomFix!.tick(x, y); x = c.0; y = c.1 }
+            if roomFix != nil && set.room2 { let c = roomFix!.tick(x, y); beside.put(x, y); let d = beside.get(Convolver.block); blend += (set.roomMix - blend) * k; x = d.0 + (c.0 - d.0) * blend; y = d.1 + (c.1 - d.1) * blend }
             if rising { let c = reverseFx!.tick(x, y); wait.put(x, y); let d = wait.get(revWait); x = d.0 * (1 - 0.35 * amount.back) + c.0 * amount.back * 0.8; y = d.1 * (1 - 0.35 * amount.back) + c.1 * amount.back * 0.8 }
             if amount.rev > 1e-4 || set.reverb > 0 { let h = hall.tick(x, y), w = amount.rev; x = x * (1 - 0.55 * w) + h.0 * w * 1.3; y = y * (1 - 0.55 * w) + h.1 * w * 1.3 }
             let top = max(abs(x), abs(y)) * duck; if top > 0.98 { duck *= 0.98 / top } else if duck < 1 { duck = min(1, duck + (1 - duck) * back * 4 + 1e-9) }; x *= duck; y *= duck

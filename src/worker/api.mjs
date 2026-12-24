@@ -1,5 +1,5 @@
 import { SigError } from '../core/errors.mjs'
-import { periodStats, sensitivity, overTime, retention, compare, daily, METRICS } from '../core/dna.mjs'
+import { periodStats, sensitivity, overTime, retention, compare, daily } from '../core/dna.mjs'
 import { totals, topOf } from '../core/aggregate.mjs'
 import { detectEras, describeEra } from '../core/eras.mjs'
 import { recall, replayQueue } from '../core/memory.mjs'
@@ -18,6 +18,8 @@ import { migrate } from '../core/store.mjs'
 import { MIGRATIONS } from '../core/engine.mjs'
 import { SoundMap, rankBy, groupBy, compareMasters, RANKS } from '../core/sound.mjs'
 import { heat } from '../core/heat.mjs'
+import * as W from '../core/habits.mjs'
+import { parseAsk, runAsk } from '../core/ask.mjs'
 import { artistOf, albumOf, songOf, genreOf } from './names.mjs'
 
 const uriId = u => /^spotify:track:(\w{22})$/.exec(u ?? '')?.[1] ?? null
@@ -33,7 +35,7 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
   const facts = () => e.once('songFacts', () => D.songFacts(e.table, rows().length))
   const totalsFor = (p, credit = 'split') => e.cached(`totals|${key(p)}|${credit}`, () => { const s = span(p), [a, b] = e.table.range(s.from, s.to); return totals(e.table, e.dict, a, b, { credit }) })
   const lifetime = { kind: 'lifetime' }
-  const genresOrStop = async () => { const c = await ctx(); need(c.genres, 'no_genres', 'The genre map isn’t loaded yet. Open Every Noise once and run its scan.'); return c }
+  const genresOrStop = async () => { const c = await ctx(); need(c.genres, 'no_genres', 'The genre map isn’t loaded yet. Open the Genre map once and run its scan.'); return c }
   const tableFor = (c, p = lifetime) => e.cached(`genreTable|${key(p)}`, () => X.genreTable(c, totalsFor(p)))
   const nearOf = c => e.once('genreNear', () => X.genreNeighbours(c.genres.nbr))
   const stats = (c, p, { credit = 'split', method = 'equal' } = {}) => e.cached(`dna|${key(p)}|${credit}|${method}`, () => periodStats(c, span(p), { credit, method }))
@@ -191,7 +193,6 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
     },
     async putIsrc({ found }) { await e.store.batch(found.map(([id, v]) => ({ store: 'derived', key: 'isrc:' + id, value: v }))); return found.length },
     async listVersions({ uri }) { const l = await e.store.get('user', 'list:' + uri); return l && { name: l.name, versions: l.versions.map((v, i) => { const d = i ? L.diffPlaylist(l.versions[i - 1].songs, v.songs) : null; return { at: v.at, name: v.name, count: v.songs.length, added: d?.added.map(song) ?? null, removed: d?.removed.map(song) ?? null, reordered: d?.reordered ?? false } }) } },
-    async listSongs({ uri }) { const l = uri === 'liked' ? (await e.store.get('user', 'liked'))?.songs.map(x => x.tr) : (await e.store.get('user', 'list:' + uri))?.songs; return (l ?? []).map(song) },
     async aliases() { return L.aliasCandidates(dict()).slice(0, 100).map(g => ({ evidence: g.evidence, artists: g.artists.map(i => ({ ...artist(i), plays: totalsFor(lifetime).artistPlays.get(i) ?? 0 })) })) },
     /** Other releases of a song you know, for replacing one that can't be played any more. */
     async replacements({ i }) { const r = rows()[i], c = L.readTitle(r.n), f = facts(); return rows().map((x, k) => [x, k]).filter(([x, k]) => k !== i && x.s?.length && x.ar?.[0] === r.ar?.[0] && L.readTitle(x.n).core === c.core).map(([x, k]) => ({ ...song(k), plays: f.plays[k], ...L.sameRecording({ n: r.n, artists: r.ar, d: r.d }, { n: x.n, artists: x.ar, d: x.d }) })).sort((a, b) => (b.verdict === 'same') - (a.verdict === 'same') || b.plays - a.plays).slice(0, 8) },
@@ -222,7 +223,6 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
     async listeners({ ids }) { const out = {}; await Promise.all(ids.map(async id => { const v = await e.store.get('derived', 'artist:' + id); if (v) out[id] = v })); return out },
     /** What you know about artists given by Spotify id: plays so far, or null for complete strangers. */
     knownArtists({ ids }) { const t = totalsFor(lifetime); return ids.map(id => { const i = dict().artists.bySpotify.get(id); return i === undefined ? null : t.artistPlays.get(i) ?? 0 }) },
-    knownSongs({ ids }) { const f = facts(); return ids.map(id => { const i = dict().tracks.bySpotify.get(id); return i === undefined ? 0 : f.plays[i] }) },
     async djSongs({ ids }) { return djSongs(ids.map(id => dict().tracks.bySpotify.get(id)).filter(t => t !== undefined)) },
     async arrange({ songs, options }) { const c = await ctx(), full = await djSongs(songs), like = c.genres && D.likeness(c.genres), g = new Map(); full.forEach(s => { s.genres = c.genres ? D.genresOf(c, s.artists?.[0]) : [] ; g.set(s.i, s) }); const start = options?.start != null ? g.get(options.start) : null, r = H.smartShuffle(full, { ...options, start, likeness: like, sound: await alike(), now: nowMs() }); return { songs: r.songs.map(tidy), reasons: r.reasons, stopped: r.stopped } },
     async bridge({ from, to, songs, options }) { const full = await djSongs([...new Set([from, ...songs, to])]), at = i => full.find(s => s.i === i), r = H.harmonicPath(at(from), at(to), full.filter(s => s.i !== from && s.i !== to && s.bpm), { ...options, sound: await alike() }); return r && { songs: r.songs.map(tidy), reasons: r.reasons } },
@@ -231,9 +231,17 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
     // ---------- how songs sound (core/sound.mjs). Kept per song: the numbers, or null when Spotify has no analysis for it
     async putSound({ found }) { await e.store.batch(found.map(([id, v]) => ({ store: 'derived', key: 'snd:' + id, value: v }))); if (soundCache) { for (const [id, v] of found) soundCache.all.set(id, v); soundCache.map = null } return found.length },
     /** Songs not analysed yet, most played or newest liked first. */
-    async soundTodo({ source = 'top', limit = 1000 } = {}) {
-      const { all } = await sounds(), list = source === 'liked' ? (await e.store.get('user', 'liked'))?.songs.map(x => x.tr) ?? [] : topOf(totalsFor(lifetime).tracks, rows().length).map(x => x[0]), ids = []; let done = 0, unlinked = 0
+    async soundTodo({ source = 'top', limit = 1000, sections = false } = {}) {
+      const { all: known } = await sounds(), all = sections ? new Set([...(await e.store.keys('derived', 'sec:')).map(k => k.slice(4)), ...[...known].filter(x => !x[1]).map(x => x[0])]) : known, list = source === 'liked' ? (await e.store.get('user', 'liked'))?.songs.map(x => x.tr) ?? [] : topOf(totalsFor(lifetime).tracks, rows().length).map(x => x[0]), ids = []; let done = 0, unlinked = 0
       for (const t of list) { if (ids.length + done >= limit) break; const id = rows()[t].s?.[0]; if (!id) { unlinked++; continue } all.has(id) ? done++ : ids.push(id) } return { ids, done, unlinked, of: list.length }
+    },
+    /** Sections of songs, for finding a song that sounds like one part of another. */
+    async putSections({ found }) { await e.store.batch(found.map(([id, l]) => ({ store: 'derived', key: 'sec:' + id, value: l }))); sectionMap = null; return found.length },
+    async sectionStatus() { return (await e.store.keys('derived', 'sec:')).length },
+    async similarPart({ id, d, name = null, artists = [], limit = 40, weights, others = false }) {
+      sectionMap ??= await (async () => { const at = new Map(), l = []; for (const [k, v] of await e.store.entries('derived', 'sec:')) (v ?? []).forEach((s, i) => { const x = `${k.slice(4)}#${i}`; at.set(x, s); l.push([x, s.d]) }); return { at, map: e.time('sectionMap', () => new SoundMap(l)), songs: new Set(l.map(x => x[0].split('#')[0])).size } })(); const { at, map, songs } = sectionMap; need(songs >= 30, 'few_sounds', 'Read the sections of some songs first')
+      const mine = trackOf(id), who = new Set([...(mine === undefined ? [] : rows()[mine].ar ?? []), ...artists.map(x => dict().artists.bySpotify.get(x)).filter(x => x !== undefined)]), title = name && L.readTitle(name).core, f = facts(), seen = new Set(), out = [], r = map.nearTo(d, { limit: limit * 6 + 20, weights, skip: x => { const s = x.split('#')[0], t = trackOf(s), row = rows()[t]; return s === id || !!row?.ar?.some(z => who.has(z)) && (others || !!title && !!row.n && L.readTitle(row.n).core === title) } })
+      for (const x of r) { const s = x.id.split('#')[0], t = trackOf(s); if (t === undefined) continue; const g = sameAs().of[t]; if (seen.has(g)) continue; seen.add(g); const p = at.get(x.id); out.push({ ...song(t), score: x.score, parts: x.parts, from: p.from, to: p.to, plays: f.plays[t] }); if (out.length >= limit) break } return { songs: out, from: songs }
     },
     async soundStatus() { const { all } = await sounds(); let known = 0; for (const v of all.values()) if (v) known++; return { known, none: all.size - known } },
     async similar({ id, name = null, artists = [], limit = 40, weights, others = false }) {
@@ -261,6 +269,38 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
     async instruments({ id }) { return (await e.store.get('derived', 'ins:' + id)) ?? null },
     async instrumentTotals() { const out = new Map(); let songs = 0; for (const [k, v] of await e.store.entries('derived', 'ins:')) { if (v.n < 8) continue; songs++; const t = trackOf(k.slice(4)); for (const [name, sum] of Object.entries(v.sum)) { const c = sum / v.n; if (c < 0.25) continue; const o = out.get(name) ?? { name, songs: 0, list: [] }; o.songs++; if (t !== undefined) o.list.push({ ...song(t), share: c }); out.set(name, o) } } return { songs, list: [...out.values()].map(o => ({ ...o, list: o.list.sort((a, b) => b.share - a.share).slice(0, 30) })).sort((a, b) => b.songs - a.songs) } },
     heat({ scale = 'habit', day = null, period: p = lifetime }) { const s = span(p), last = e.table.n ? e.clock.day(e.table.end[e.table.n - 1]) : 0; return e.cached(`heat|${scale}|${day}|${key(p)}`, () => heat({ table: e.table, clock: e.clock }, scale, day ?? new Date(last * DAY).toISOString().slice(0, 10), scale === 'habit' ? { from: Number.isFinite(s.from) ? e.clock.day(s.from) : -Infinity, to: Number.isFinite(s.to) ? e.clock.day(s.to - 1) + 1 : Infinity } : {})) },
+
+    // ---------- habits (core/habits.mjs)
+    habitSkips({ period: p = lifetime, least = 6, limit = 100 } = {}) { const s = span(p), [a, b] = e.table.range(s.from, s.to), r = e.cached(`skips|${key(p)}|${least}`, () => W.skips(e.table, rows(), { from: a, to: b, least })); return { ...r, count: r.songs.length, songs: r.songs.slice(0, limit).map(x => ({ ...song(x.t), plays: x.plays, left: x.left, share: x.share, sure: x.sure, stop: x.stop })) } },
+    attachment({ times = 5, days = 14 } = {}) { const r = e.cached(`attachment|${times}|${days}`, () => W.attachment(e.table, rows().length, { times, days })), put = l => l.map(x => ({ ...song(x.t), days: x.days, plays: x.plays, first: x.first })); return r && { ...r, instant: put(r.instant), slow: put(r.slow) } },
+    /** What you hear at one time of day, on weekends or in one season more than your overall habit predicts. */
+    async times({ by = 'hours', what = 'artists', period: p = lifetime, south = false } = {}) {
+      const c = what === 'genres' ? await genresOrStop() : await ctx(), s = span(p), [a, b] = e.table.range(s.from, s.to), keysOf = what === 'songs' ? (_, t) => [t] : what === 'genres' ? r => { const g = c.genres.of[r.ar?.[0]]; return g && g.length <= 12 ? g : [] } : undefined, f = await audio()
+      const r = e.cached(`times|${by}|${what}|${key(p)}`, () => W.distinctive(e.table, rows(), e.clock, { by, from: a, to: b, ...(keysOf ? { keysOf } : {}) })), names1 = W.splitNames(by, south), tone = names1.map(() => ({ min: 0, energy: 0, valence: 0, bpm: 0 })), hour = by === 'hours'
+      for (let i = a; i < b; i++) { const x = f.get(rows()[e.table.tr[i]].s?.[0]); if (!x || !(x.bpm > 0)) continue; const d = e.clock.day(e.table.end[i]), g = hour ? Math.floor(e.clock.hour(e.table.end[i]) / 6) : by === 'week' ? ([0, 6].includes(((d + 4) % 7 + 7) % 7) ? 1 : 0) : Math.floor((new Date(d * DAY).getUTCMonth() + 1) % 12 / 3), m = e.table.ms[i] / 6e4, o = tone[g]; o.min += m; o.energy += (x.energy ?? 0) * m; o.valence += (x.valence ?? 0) * m; o.bpm += x.bpm * m }
+      return r.map((x, i) => ({ name: names1[i], minutes: x.minutes, plays: x.plays, sound: tone[i].min > 60 ? { known: tone[i].min / (x.minutes || 1), energy: tone[i].energy / tone[i].min, valence: tone[i].valence / tone[i].min, bpm: tone[i].bpm / tone[i].min } : null, list: x.list.map(q => ({ ...(what === 'songs' ? song(q.key) : what === 'genres' ? genreOf(c.genres, q.key) : artist(q.key)), days: q.days, of: q.of, times: q.times })) }))
+    },
+    /** How far every month's taste is from the weeks around one date. */
+    async driftFrom({ at, days = 45, what = 'artists' }) { const c = what === 'genres' ? await genresOrStop() : await ctx(), t0 = Date.parse(at + 'T12:00:00'), list = months(); need(Number.isFinite(t0), 'bad_date', 'Pick a date first'); const v = e.cached(`drift|${at}|${days}|${what}`, () => W.drift(e.table, e.dict, [t0 - days * DAY, t0 + days * DAY], list.map(m => [m[1], m[2]]), { weigh: what === 'genres' ? t => new Map(Array.from(attribute(t.artists, c.genres.of, c.genres.size).weights, (x, i) => [i, x]).filter(x => x[1] > 0)) : undefined })); need(v, 'too_little', 'There isn’t enough listening around that date to compare with (at least 5 hours).'); return list.map((m, i) => ({ key: m[0], value: v[i] })) },
+    comebacks: () => e.cached('comebacks', () => { const r = W.comebacks(e.table, rows(), nowMs()), f = facts(); return r && { ...r, songs: r.songs.map(x => ({ ...song(x.t), chance: x.chance, plays: f.plays[x.t], last: f.last[x.t] })) } }),
+    /** songs: in album order, each { key, mode, bpm, energy, loud }, as far as known. */
+    sequence({ songs }) { const step = (a, b) => H.transition(a, b, { weights: { key: 2, bpm: 2, energy: 2 }, now: nowMs() }), full = songs.map((s, i) => ({ i, artists: [], code: H.camelot(s.key, s.mode)?.code ?? null, ...s })), m = new Map(), cost = (a, b) => { const k = a * 1000 + b; if (!m.has(k)) { const r = step(full[a], full[b]); m.set(k, r?.score == null ? null : 1 - r.score) } return m.get(k) }; return { ...W.sequencing(songs.length, cost), steps: songs.slice(1).map((_, i) => step(full[i], full[i + 1])), codes: full.map(s => s.code) } },
+
+    // where in songs you listen (ext/passes.mjs)
+    async putPasses({ list }) { const by = new Map(); for (const [id, from, to, long] of list) { if (!by.has(id)) by.set(id, []); by.get(id).push([from, to, long]) } const ops = []; for (const [id, l] of by) { let r = (await e.store.get('user', 'pass:' + id)) ?? null; for (const [a, b, d] of l) r = W.addPass(r, a, b, d); if (r) ops.push({ store: 'user', key: 'pass:' + id, value: r }) } await e.store.batch(ops); return ops.length },
+    async passes({ id }) { const r = await e.store.get('user', 'pass:' + id); return r && { n: r.n, long: r.d, again: W.replayed(r) } },
+    async replayedSongs({ limit = 40 } = {}) { const out = []; let songs = 0; for (const [k, r] of await e.store.entries('user', 'pass:')) { songs++; const t = trackOf(k.slice(5)), again = W.replayed(r); if (t !== undefined && again.length) out.push({ ...song(t), long: r.d, again }) } return { songs, list: out.sort((a, b) => b.again[0].times - a.again[0].times).slice(0, limit) } },
+
+    /** Plain words to songs, by fixed rules (core/ask.mjs). */
+    async ask({ text }) {
+      const c = await ctx(), f = facts(), liked = new Set((await e.store.get('user', 'liked'))?.songs.map(x => x.tr) ?? []), a = await audio(), names = e.once('askNames', () => { const m = new Map(), add = (n, x, w) => { const k = plain(n); if (!k) return; const l = m.get(k) ?? []; l.push({ ...x, w }); m.set(k, l) }, t = totalsFor(lifetime); dict().artists.rows.forEach((r, i) => r.n && add(r.n, { kind: 'artist', i, n: r.n }, t.artistPlays.get(i) ?? 0)); c.genres?.meta.forEach((r, i) => add(r[0], { kind: 'genre', i, n: r[0] }, 1e6 - (r[9] ?? 0))); rows().forEach((r, i) => { if (r.n && f.plays[i] > 1) add(r.n, { kind: 'song', i, n: r.n }, f.plays[i]) }); for (const l of m.values()) l.sort((x, y) => y.w - x.w); return m })
+      const q = parseAsk(String(text ?? '').slice(0, 300), { now: nowMs(), names: s => names.get(plain(s)) ?? [] }); if (!q.filters.length && !q.sort.by) return { chips: [], unknown: q.unknown, songs: [], total: 0, blind: 0 }
+      const list = rows().map((r, t) => { const x = a.get(r.s?.[0]), al = dict().albums.rows[r.al]; return { t, plays: f.plays[t], first: f.first[t], last: f.last[t], year: al?.rd ? new Date(al.rd).getFullYear() : null, length: r.d ?? null, bpm: x?.bpm ?? null, key: x?.key ?? null, mode: x?.mode ?? null, energy: x?.energy ?? null, valence: x?.valence ?? null, dance: x?.dance ?? null, acoustic: x?.acoustic ?? null, instrumental: x?.instrumental ?? null, live: x?.live ?? null, loud: x?.loud ?? null, artists: r.ar ?? [], genres: c.genres ? [...new Set((r.ar ?? []).flatMap(z => c.genres.of[z] ?? []))] : [], liked: liked.has(t) } }).filter(s => s.plays > 0 || s.liked)
+      const during = new Map(), played = (t, w) => { const k = `${w.from}|${w.to}`; if (!during.has(k)) { const n = new Uint16Array(rows().length), [x, y] = e.table.range(w.from ?? -Infinity, w.to ?? Infinity); for (let i = x; i < y; i++) n[e.table.tr[i]]++; during.set(k, n) } return during.get(k)[t] }
+      const parts = by => e.once('askParts|' + by, () => { const k = W.splitNames(by).length, n = new Uint16Array(rows().length * k), all = Array(k).fill(0); for (let i = 0; i < e.table.n; i++) { const d = e.clock.day(e.table.end[i]), g = by === 'hours' ? Math.floor(e.clock.hour(e.table.end[i]) / 6) : by === 'week' ? ([0, 6].includes(((d + 4) % 7 + 7) % 7) ? 1 : 0) : Math.floor((new Date(d * DAY).getUTCMonth() + 1) % 12 / 3); n[e.table.tr[i] * k + g]++; all[g]++ } return { k, n, usual: all.map(x => x / (e.table.n || 1)) } }), share = (t, w) => { const p = parts(w.by); let n = 0; for (let g = 0; g < p.k; g++) n += p.n[t * p.k + g]; return { n, share: n ? p.n[t * p.k + w.part] / n : 0, usual: p.usual[w.part] } }
+      let like = null; if (q.filters.some(x => x.type === 'like')) { const m = await soundMap(), near = c.genres && D.likeness(c.genres), top = i => topOf(new Map(rows().map((r, t) => [t, r.ar?.[0] === i && r.s?.[0] && m.at.has(r.s[0]) ? f.plays[t] : 0]).filter(x => x[1])), 5).map(x => rows()[x[0]].s[0]), from = new Map(q.filters.filter(x => x.type === 'like').map(x => [x, x.kind === 'song' ? [rows()[x.i].s?.[0]].filter(z => m.at.has(z)) : x.kind === 'artist' ? top(x.i) : []])); like = (s, w) => { const id = rows()[s.t].s?.[0], ids = from.get(w); if (w.kind === 'song' ? s.t === w.i : s.artists.includes(w.i)) return 0; if (ids.length && id && m.at.has(id)) return Math.max(...ids.map(z => { const p = m.compare(z, id); return p ? p.timbre * 0.5 + p.rhythm * 0.22 + p.harmony * 0.13 + p.dynamics * 0.15 : 0 })); if (!near) return null; const g = w.kind === 'genre' ? [w.i] : c.genres.of[w.kind === 'song' ? rows()[w.i].ar?.[0] : w.i]; if (!g?.length || !s.genres.length) return null; const even = l => l.map(z => [z, 1 / l.length]); return near(even(g), even(s.genres)) } }
+      const r = runAsk(q, list, { played, share, like }); return { chips: q.filters.map(x => x.chip), unknown: q.unknown, total: r.total, blind: r.blind, songs: r.songs.map(t => ({ ...song(t), plays: f.plays[t] })) }
+    },
 
     // ---------- Discover
     async discover({ mode, options = {} }) {
@@ -292,6 +332,8 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
     async solar({ i, period: p = lifetime }) { const c = await ctx(), t = totalsFor(p), al = new Map(); for (const [k, min] of t.tracks) { const r = rows()[k]; if (!r.ar?.includes(i)) continue; const a = r.al ?? -1; if (!al.has(a)) al.set(a, { ...(album(a) ?? { i: -1, n: null }), min: 0, songs: [] }); const o = al.get(a); o.min += min; o.songs.push({ ...song(k), min, plays: t.trackPlays[k] }) } return { ...artist(i), min: t.artists.get(i) ?? 0, plays: t.artistPlays.get(i) ?? 0, first: Number.isFinite(c.first.artists[i]) ? c.first.artists[i] : null, genres: (c.genres?.of[i] ?? []).slice(0, 8).map(g => genreOf(c.genres, g)), albums: [...al.values()].sort((a, b) => b.min - a.min).slice(0, 14).map(a => ({ ...a, songs: a.songs.sort((x, y) => y.min - x.min).slice(0, 12) })) } },
     async origins() { return (await e.store.get('user', 'origins')) ?? {} },
     async putOrigins({ found }) { const o = { ...((await e.store.get('user', 'origins')) ?? {}), ...Object.fromEntries(found) }; await e.store.batch([{ store: 'user', key: 'origins', value: o }]); return Object.keys(o).length },
+    /** The newest plays on record, newest first. */
+    latest({ limit = 60 } = {}) { const out = []; for (let i = e.table.n - 1; i >= 0 && out.length < limit; i--) out.push({ ...song(e.table.tr[i]), at: e.table.end[i] }); return out },
     async topArtists({ limit = 200, period: p = lifetime }) { const t = totalsFor(p); return topOf(t.artists, limit).map(([i, min]) => ({ ...artist(i), min, plays: t.artistPlays.get(i) })) },
 
     // ---------- developer console
@@ -300,12 +342,13 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
       return { rev: e.rev, plays: e.table.n, songs: rows().length, artists: dict().artists.rows.length, albums: dict().albums.rows.length, schema: await e.store.get('meta', 'schema'), cache: e.cache.stats(), timing, network: { ...e.client.stats }, jobs: (await e.jobs.list()).slice(0, 12).map(({ params, cursor, ...j }) => j), genres: g ? { scanned: g.scanned, total: g.size.length } : null, stores: Object.fromEntries(await Promise.all(['meta', 'dict', 'events', 'jobs', 'derived', 'genres', 'user', 'backup'].map(async s => [s, (await e.store.keys(s)).length]))) }
     },
     async integrity() { const ev = (await e.store.entries('events')).reduce((s, x) => s + x[1].n, 0), so = (await e.store.entries('dict', 'tracks:')).reduce((s, x) => s + x[1].length, 0); return checkIntegrity(e, { plays: ev, songs: so }) },
-    async clearCaches() { await e.store.batch([{ store: 'derived', clear: true }, { store: 'genres', key: 'index', del: true }]); e.genreIndex = null; audioCache = null; soundCache = null; e.commit(); return true },
-    metrics: () => METRICS,
+    async clearCaches() { await e.store.batch([{ store: 'derived', clear: true }, { store: 'genres', key: 'index', del: true }]); e.genreIndex = null; audioCache = null; soundCache = null; sectionMap = null; e.commit(); return true },
+    /** Gives back memory that can be made again from the store. */
+    slim() { audioCache = null; soundCache = null; sectionMap = null; e.trim(); return true },
   }
 
   // ---------- helpers
-  let audioCache = null, soundCache = null
+  let audioCache = null, soundCache = null, sectionMap = null
   const trackOf = id => dict().tracks.bySpotify.get(id), sameAs = () => e.once('sameAs', () => L.songGroups(rows().map(r => ({ n: r.n, artist: dict().artists.rows[r.ar?.[0]]?.n }))))
   const sounds = async () => soundCache ??= { all: new Map((await e.store.entries('derived', 'snd:')).map(([k, v]) => [k.slice(4), v])), map: null }
   const soundMap = async () => { const c = await sounds(); return c.map ??= e.time('soundMap', () => new SoundMap([...c.all].filter(x => x[1]))) }
@@ -333,7 +376,10 @@ export function createApi(engine, { emit = () => {}, reopen } = {}) {
   function homeGenre(c, a) { const l = c.genres.of[a]; if (!l?.length) return null; let best = l[0], top = -1; for (const g of l) { let s = 0; for (const h of l) if (h !== g) s += c.genres.nbr.between(g, h); if (s > top) { top = s; best = g } } return best }
   function buildGraph(c, { kind, limit, tot, strength, links }) {
     let nodes, edges = []
-    if (kind === 'genres') {
+    if (kind === 'collab') {        // who made songs together, from the credits of songs you played
+      const l = W.collaborations(rows(), tot.tracks), w = new Map(); for (const [a, b, , m] of l) { w.set(a, (w.get(a) ?? 0) + m); w.set(b, (w.get(b) ?? 0) + m) } const top = topOf(w, limit), at = new Map(top.map(([a], i) => [a, i]))
+      nodes = top.map(([a]) => { const g = homeGenre(c, a); return { ...artist(a), min: tot.artists.get(a) ?? 0, plays: tot.artistPlays.get(a) ?? 0, first: c.first.artists[a], genre: g === null ? null : c.genres.meta[g][0], ...(g === null ? {} : { color: c.genres.meta[g][4] }) } }); for (const [a, b, n] of l) { const i = at.get(a), j = at.get(b); if (i !== undefined && j !== undefined) edges.push([i, j, Math.min(1, 0.3 + Math.log1p(n) / 4), n]) }
+    } else if (kind === 'genres') {
       const w = attribute(tot.artists, c.genres.of, c.genres.size).weights, top = topOf(new Map(Array.from(w, (v, i) => [i, v]).filter(x => x[1] > 0)), limit), at = new Map(top.map(([g], i) => [g, i]))
       nodes = top.map(([g, min]) => ({ ...genreOf(c.genres, g), min, first: Number.isFinite(c.genreFirst[g]) ? c.genreFirst[g] : null }))
       const seen = new Set(); top.forEach(([g], i) => { let k = 0; for (const [h, s] of c.genres.nbr.get(g)) { const j = at.get(h); if (j === undefined || s < strength * 0.4) continue; if (k++ >= links) break; const id = Math.min(i, j) * limit + Math.max(i, j); if (!seen.has(id)) { seen.add(id); edges.push([i, j, s]) } } })

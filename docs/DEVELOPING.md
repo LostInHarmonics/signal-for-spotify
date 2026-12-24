@@ -9,7 +9,9 @@ npm run build            # dist/
 npm run bench            # a million made-up plays; add --expose-gc for memory
 zsh audio-helper/test/run.sh
 node --test 'lab-tab/test/*.test.mjs'
-node lab-tab/test/page/run.mjs       # clicks through Lab in a separate Chrome, with a stand-in for Signal Audio
+node tools/demo/check.mjs /tmp/pages 1400,980,700     # opens every page outside Spotify: errors, cut-off text, things sticking out, pictures
+node tools/demo/buttons.mjs dna-dna,lab-eq            # presses every control on those pages and lists the ones that do nothing
+node tools/dev/audit.mjs             # exports, requests and styles nobody uses
 node tools/test-install.mjs show     # installs, fails and uninstalls in a pretend home folder; the real one is never touched
 ```
 
@@ -20,9 +22,8 @@ On GitHub, `install.yml` installs on clean Macs with the current Spotify and Spi
 ```bash
 zsh tools/spotify.sh test      # restarts Spotify with a local debugging port, keeps your song
 zsh tools/dev/reload.sh        # build, install, reload the page
-zsh tools/dev/flow.sh          # clicks through every page; playback calls are replaced, nothing is changed
-node tools/dev/pages.mjs <folder> 1400x940 dna memory   # pictures, errors, low-contrast text
-node tools/dev/sizes.mjs <folder> 1700,980,760          # cut-off text, overlaps and things sticking out, at several widths
+node tools/dev/tour.mjs        # opens every page: errors, cut-off text, pages left behind, pictures
+node tools/dev/leaks.mjs       # what each visit to a page leaves in memory
 node tools/dev/prof.mjs 6      # processor time per function on the open page
 node tools/dev/trace.mjs 3     # what makes the page restyle, lay out and paint
 node tools/dev/heap.mjs        # memory of the page and the worker
@@ -59,8 +60,8 @@ The two large runs use the approximate mode of both programs, so their positions
 ## Pictures and video
 
 ```bash
-node tools/demo/pictures.mjs         # docs/images/*.png
+node tools/demo/pictures.mjs         # docs/images/*.jpg
 node tools/demo/film.mjs             # docs/images/demo.mp4
 ```
 
-Both run the real pages in a separate browser without internet: Google Chrome if it is installed, otherwise the WebKit built into macOS. `tools/demo/data.mjs` invents the listener: artists, songs, genres, covers and dates. Never use pictures of a real account. The lyrics picture is made separately.
+Both run the real pages in a separate browser without internet: Google Chrome if it is installed, otherwise the WebKit built into macOS. Give either one names to redraw only some. `tools/demo/data.mjs` invents the listener: artists, songs, genres, covers and dates. Never use pictures of a real account. The lyrics picture is made separately.

@@ -32,7 +32,7 @@ if 'apply' in a:
 `)
 stub('swiftc', `#!/bin/zsh\n[ "$FAIL" != swiftc ] || { echo "error: does not compile"; exit 1; }\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && cp /usr/bin/true "$2"; shift; done\n`)
 stub('launchctl', `#!/bin/zsh\necho "$@" >> "$HOME/launchctl.log"; [ "$1" = print ] && exit 1; [ "$FAIL" = launch ] && [ "$1" = bootstrap ] && [ ! -e "$HOME/failed-once" ] && { touch "$HOME/failed-once"; exit 5; }; exit 0\n`)
-stub('osascript', '#!/bin/zsh\necho false\n'); stub('pgrep', '#!/bin/zsh\nexit 1\n'); for (const n of ['pkill', 'open', 'xcode-select']) stub(n, '#!/bin/zsh\nexit 0\n')
+stub('osascript', '#!/bin/zsh\n[ -n "${PLAYING:-}" ] && [[ "$*" == *"player state"* ]] && echo playing || echo false\n'); stub('pgrep', '#!/bin/zsh\n[ -n "${PLAYING:-}" ] && [[ "$*" == *Spotify* ]] && exit 0; exit 1\n'); for (const n of ['pkill', 'open', 'xcode-select']) stub(n, '#!/bin/zsh\nexit 0\n')
 
 /** A clean copy of the project and a home folder with somebody else's Spicetify setup in it. */
 let made = 0; function place() {
@@ -66,6 +66,7 @@ async function failures() {
   }
 }
 function ownership() {
+  { const p = place(), before = tree(p.home), r = p.run('install.sh', [], { PLAYING: '1' }); ok('install asks for a pause while music plays', r.code !== 0 && /music is playing/.test(r.out), r.out); same('  and changes nothing', before, p); const g = p.run('install.sh'); ok('  then installs, the shared sidebar and workspace too', g.code === 0 && p.has(p.C + '/Extensions/signal-space.js') && p.has(p.C + '/CustomApps/space/index.js'), g.out) }
   { const p = place(), before = tree(p.home); ok('install', p.run('install.sh').code === 0); ok('  receipt lists what was installed', /  CustomApps\/lab\/index\.js/.test(p.read(p.C + '/signal-for-spotify.receipt'))); ok('  no undo copy is left', !p.has(p.home + '/Library/Caches/signal-for-spotify-undo'))
     const r = p.run('uninstall.sh'); ok('uninstall', r.code === 0 && !/left alone|refused/.test(r.out), r.out); const d = diff(before, tree(p.home)).split(', ').filter(x => !/config-xpui\.ini|xpui\/(index\.html|extensions\/theirs|spicetify-routes-library)/.test(x)).join(); ok('  leaves only what Spicetify itself changed', d === '', d); const ini = p.read(p.C + '/config-xpui.ini'); ok('  other people’s add-ons stay on', /extensions = theirs\.js$/m.test(ini) && /custom_apps = library$/m.test(ini), ini) }
   { const p = place(); p.put(p.C + '/CustomApps/lab/index.js', 'const render = () => "someone else’s lab"'); p.put(p.C + '/CustomApps/dj/index.js', 'const render = () => "someone else’s dj"'); p.put(p.C + '/Extensions/signal-speed.js', '// a different speed'); p.put(p.C + '/Extensions/signal.js', '// a different signal'); p.put(p.C + '/Themes/Signal/user.css', '/* a different theme */'); const before = tree(p.home), r = p.run('install.sh')

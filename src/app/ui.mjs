@@ -20,6 +20,9 @@ const shades = new Map()
 for (const e of ['signal:colors', 'signal:tint']) globalThis.window?.addEventListener(e, () => shades.clear(), true)
 export const css = name => { let v = shades.get(name); if (v === undefined) shades.set(name, v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()); return v }
 
+/** Writes text only when it changed, and into the text that is already there. Replacing it makes the browser recheck the styles of everything around it. */
+export function write(e, t) { t = String(t); const n = e.firstChild; if (n && n === e.lastChild && n.nodeType === 3) { if (n.data !== t) n.data = t } else if (e.textContent !== t) e.textContent = t }
+
 // ---------- numbers and dates
 const nf = (d, min = 0) => new Intl.NumberFormat('en', { maximumFractionDigits: d, minimumFractionDigits: min }), N0 = nf(0)
 export const num = (v, d) => v === null || v === undefined || Number.isNaN(v) ? '–' : d !== undefined ? nf(d).format(v) : Math.abs(v) >= 100 ? N0.format(v) : nf(Math.abs(v) >= 10 ? 1 : 2).format(v)
@@ -114,4 +117,16 @@ export function confirmBox(title, lines, yes) {
 }
 export function promptBox(title, fields, yes = 'Save') {
   return new Promise(ok => { const inputs = fields.map(f => f.long ? h('textarea', { rows: 5, value: f.value ?? '', placeholder: f.hint ?? '' }) : h('input', { type: f.type ?? 'text', value: f.value ?? '', placeholder: f.hint ?? '' })), d = h('dialog.dna-dialog', { onclose: () => { d.remove(); ok(d.returnValue === 'yes' ? inputs.map(i => i.value) : null) }, onkeydown: e => e.stopPropagation() }, h('h2', {}, title), ...fields.map((f, i) => h('label.dna-field', {}, h('span', {}, f.label), inputs[i])), row(button('Cancel', () => d.close('no')), button(yes, () => d.close('yes'), { cls: '.is-main' }))); document.body.append(d); d.showModal(); inputs[0]?.focus() })
+}
+
+/**
+ * Pages are drawn in a layer beside Spotify's own scroll area, not inside it. That area's scrollbar measures everything again whenever anything inside it changes,
+ * which a live meter does 25 times a second: it was more than half of the page's processor time.
+ */
+export function lift(section) { const main = section.closest('.Root__main-view'); if (!main) return { outer: section, down() {} }; const outer = h('section.sig-app.sig-lift', { 'aria-label': section.getAttribute('aria-label') }); main.append(outer); return { outer, down: () => outer.remove() } }
+/** Every Signal page sits in the same frame: the shared sidebar, a heading with the page's own controls beside it, and the page. */
+export function frame(section, app, cls) {
+  const { outer, down } = lift(section), root = h('div.' + cls), title = h('h1'), slot = h('div.sig-acts'), head = h('header.sig-head', {}, title, slot); outer.replaceChildren(root); root.append(head); let off = null; const add = () => { off ??= window.__space?.nav(outer, app) }; add(); addEventListener('signal:space-ready', add)
+  const main = outer.closest('.Root__main-view') ?? outer.parentElement, size = () => { root.style.height = `calc(${main.clientHeight}px / var(--sig-text, 1))` }, ro = new ResizeObserver(size); ro.observe(main); size()
+  return { root, outer, head, slot, /** Names the page and marks it in the sidebar. */ at(page, name) { title.textContent = name ?? (window.__space?.title(app, page) || ''); window.__space?.at(app, page) }, stop() { off?.(); down(); ro.disconnect(); removeEventListener('signal:space-ready', add) } }
 }

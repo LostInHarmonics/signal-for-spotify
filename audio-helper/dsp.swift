@@ -32,6 +32,7 @@ struct Settings: Codable, Equatable {
     var crossfeed = 0.0          // 0...1
     var pitch = 0.0              // semitones
     var bypass: Bool? = nil      // A/B: skip preamp, EQ and crossfeed but keep the same loudness. Optional, so messages from older pages still decode.
+    var formant: Bool? = nil     // keep the character of voices when the pitch is changed (formant.swift)
     var clamped: Settings {
         var s = self; let c = { (v: Double, a: Double, b: Double) in v.isFinite ? min(max(v, a), b) : 0 }
         s.preamp = c(preamp, -24, 6); s.crossfeed = c(crossfeed, 0, 1); s.pitch = c(pitch, -12, 12)
@@ -118,6 +119,8 @@ final class Processor {
     private let coeffs = UnsafeMutablePointer<Biquad>.allocate(capacity: 12); private var waiting = false, nextActive = 0, nextGain = 1.0, nextFeed = 0.0, nextPitch = false, nextBypass = false
     private var cur: Chain, old: Chain, fade = 1.0, bypassed = false; private let fadeStep: Double
     private var intro = 1.0; private let introStep: Double
+    /// The last stage (master.swift) follows and looks after full scale itself, so nothing is cut here.
+    var open = false
     private var pitchUnit: AudioUnit?, pitching = false, stamp = 0.0
     // K-weighted loudness before and after the chain, for a bypass at equal loudness
     private var kd: (Biquad, Biquad), kp: (Biquad, Biquad), eDry = 0.0, eWet = 0.0; private let slow: Double
@@ -216,6 +219,7 @@ final class Processor {
                 eDry += (u * u + v * v - eDry) * slow; eWet += (p * p + q * q - eWet) * slow
             }
             if intro < 1 { a *= intro; b *= intro; intro += introStep }
+            if open { l[i] = Float(a); r[i] = Float(b); continue }
             if abs(a) > 1 || abs(b) > 1 { cut += 1 }
             l[i] = Float(min(max(a, -1), 1)); r[i] = Float(min(max(b, -1), 1))
         }

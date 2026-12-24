@@ -2,11 +2,11 @@ import Foundation
 
 /// Effects of one deck, each 0 (off) to 1.
 struct FxSettings: Equatable {
-    var echo = 0.0, reverb = 0.0, flanger = 0.0, gate = 0.0, beat = 0.5, echoBeats = 0.75, gateBeats = 0.5      // `beat`: seconds
+    var echo = 0.0, reverb = 0.0, flanger = 0.0, gate = 0.0, beat = 0.5, echoBeats = 0.75, gateBeats = 0.5, flangerBeats = 16.0      // `beat`: seconds
     init() {}
     init(_ j: [String: Any]) {
         func n(_ k: String, _ a: Double, _ b: Double, _ d: Double) -> Double { guard let v = j[k] as? Double, v.isFinite else { return d }; return min(max(v, a), b) }
-        echo = n("echo", 0, 1, 0); reverb = n("reverb", 0, 1, 0); flanger = n("flanger", 0, 1, 0); gate = n("gate", 0, 1, 0); beat = n("beat", 0.2, 2, 0.5); echoBeats = n("echoBeats", 0.125, 2, 0.75); gateBeats = n("gateBeats", 0.0625, 2, 0.5)
+        echo = n("echo", 0, 1, 0); reverb = n("reverb", 0, 1, 0); flanger = n("flanger", 0, 1, 0); gate = n("gate", 0, 1, 0); beat = n("beat", 0.2, 2, 0.5); echoBeats = n("echoBeats", 0.125, 2, 0.75); gateBeats = n("gateBeats", 0.0625, 2, 0.5); flangerBeats = n("flangerBeats", 1, 64, 16)
     }
 }
 
@@ -27,8 +27,11 @@ final class Fx {
     }
     deinit { free(delay); free(sweep); free(room); state.deallocate(); at.deallocate(); size.deallocate(); start.deallocate() }
     var idle: Bool { want.echo == 0 && want.reverb == 0 && want.flanger == 0 && want.gate == 0 && echo < 1e-4 && reverb < 1e-4 && flanger < 1e-4 && gate < 1e-4 && tail <= 0 }
-    /// Puts the gate's pulse on the beat: `s` seconds until the next one.
-    func align(_ s: Double) { clock = -s }
+    /// Puts the gate's pulse on the beat: `s` seconds until the next one. `beats`: how many beats of a flanger sweep are already over then.
+    func align(_ s: Double, _ beats: Double? = nil) { clock = -s; if let beats, want.beat > 0 { turn = ((beats - s / want.beat) / want.flangerBeats).truncatingRemainder(dividingBy: 1); if turn < 0 { turn += 1 } } }
+    /// Changes the effects `samples` from now, exactly there.
+    func later(_ s: FxSettings, _ samples: Int) { soon = s; wait = max(0, samples) }
+    private var soon: FxSettings?, wait = 0
 
     private func hall(_ x: Double, _ side: Int) -> Double {
         var out = 0.0
@@ -37,14 +40,16 @@ final class Fx {
         return out
     }
     func run(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ n: Int) {
-        if idle { clock += Double(n) / fs; return }
+        if let s = soon { if wait >= n { wait -= n } else { let w = wait; soon = nil; if w > 0 { run(l, r, w) }; want = s; run(l + w, r + w, n - w); return } }
+        if idle { clock += Double(n) / fs; let t = turn + Double(n) / fs / max(0.05, want.beat * want.flangerBeats); turn = t - floor(t); return }
         if want.echo > 0 || want.reverb > 0 { tail = Int(9 * fs) } else { tail -= n }
-        let step = min(dLen - 1, max(1, Int(want.beat * want.echoBeats * fs))), pulse = want.beat * want.gateBeats, k = 1 / (0.02 * fs), soft = 1 / (0.003 * fs)
+        let turning = 1 / (max(0.05, want.beat * want.flangerBeats) * fs), step = min(dLen - 1, max(1, Int(want.beat * want.echoBeats * fs))), pulse = want.beat * want.gateBeats, k = 1 / (0.02 * fs), soft = 1 / (0.003 * fs)
         for i in 0..<n {
             echo += (want.echo - echo) * k; reverb += (want.reverb - reverb) * k; flanger += (want.flanger - flanger) * k; gate += (want.gate - gate) * k
             var x = Double(l[i]), y = Double(r[i])
+            turn += turning; if turn >= 1 { turn -= 1 }
             if flanger > 1e-4 || want.flanger > 0 {
-                sweep[sAt * 2] = Float(x); sweep[sAt * 2 + 1] = Float(y); turn += 0.22 / fs; if turn >= 1 { turn -= 1 }
+                sweep[sAt * 2] = Float(x); sweep[sAt * 2 + 1] = Float(y)
                 let d = (0.0009 + 0.0032 * (1 - cos(2 * .pi * turn))) * fs, whole = Int(d), part = d - Double(whole), a = ((sAt - whole + sLen) % sLen) * 2, b = ((sAt - whole - 1 + sLen * 2) % sLen) * 2, m = flanger * 0.7
                 x = x * (1 - m * 0.4) + (Double(sweep[a]) * (1 - part) + Double(sweep[b]) * part) * m; y = y * (1 - m * 0.4) + (Double(sweep[a + 1]) * (1 - part) + Double(sweep[b + 1]) * part) * m; sAt = sAt + 1 == sLen ? 0 : sAt + 1
             }

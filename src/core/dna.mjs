@@ -218,5 +218,3 @@ export function genreDiscovery(genresOf, firstArtists, N, need = 3) {
   genresOf.forEach((l, a) => { if (l && firstArtists[a] !== Infinity) for (const g of l) seen[g].push(firstArtists[a]) })
   return Float64Array.from(seen, v => v.length >= need ? v.sort((x, y) => x - y)[need - 1] : Infinity)
 }
-
-export const playedKnown = (table, i) => !(table.fl[i] & FLAG.noLength)

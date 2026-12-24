@@ -5,32 +5,39 @@
   window.__lab?.stop()
   const LOGIC = null /*AUDIO LOGIC*/   // audio-logic.mjs, put here by install.sh
   const KEY = '__KEY__', store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('lab:' + k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem('lab:' + k, JSON.stringify(v)) } catch {} } }
-  const listeners = new Set(), tell = () => listeners.forEach(f => { try { f() } catch (e) { console.warn('[lab]', e) } })
-  const clean = { enabled: false, preamp: 0, bands: [], crossfeed: 0, pitch: 0, auto: false, held: 0, preset: null, full: false }
-  const lab = window.__lab = { store, logic: LOGIC, audio: { ...clean, ...store.get('audio', {}), bypass: false }, presets: store.get('presets', []), profiles: store.get('profiles', {}), device: store.get('device', null), perDevice: store.get('perDevice', true), dev: null, health: null, helper: 0, notice: '', keepPitch: true, slow: { rate: 1, keep: store.get('slowKeep', true), on: false, failed: '' }, desk: { on: false }, mixer: null, studio: { ...LOGIC.STUDIO, ...store.get('studio', {}), bypass: false }, craft: { lag: 0 }, recalled: null, hearing: store.get('hearing', false), link: 'off', data: null, palette: [], plays: store.get('plays', []), on: f => (listeners.add(f), () => listeners.delete(f)) }
+  const listeners = new Set(), tell = frame => listeners.forEach(f => { try { f(frame === true) } catch (e) { console.warn('[lab]', e) } })
+  const clean = { enabled: false, preamp: 0, bands: [], crossfeed: 0, pitch: 0, auto: false, held: 0, preset: null, full: false, formant: false }
+  const lab = window.__lab = { fingerprint: false /*FINGERPRINT*/, store, logic: LOGIC, audio: { ...clean, ...store.get('audio', {}), bypass: false }, presets: store.get('presets', []), profiles: store.get('profiles', {}), device: store.get('device', null), perDevice: store.get('perDevice', true), dev: null, health: null, helper: 0, notice: '', keepPitch: true, slow: { rate: 1, keep: store.get('slowKeep', true), on: false, failed: '' }, desk: { on: false }, mixer: null, studio: { ...LOGIC.STUDIO, ...store.get('studio', {}), bypass: false }, craft: { lag: 0 }, master: LOGIC.cleanMaster(store.get('master', {})), match: store.get('match', false), mini: store.get('mini', false), discord: { on: false, id: '', details: '{song}', state: '{artist}', text: '{album}', cover: true, time: true, link: false, ...store.get('discord', {}) }, presence: 'off', power: null, costs: null, measured: null, testing: false, recalled: null, hearing: store.get('hearing', false), link: 'off', data: null, palette: [], plays: store.get('plays', []), on: f => (listeners.add(f), () => listeners.delete(f)) }
 
   // ---- helper link: only while Lab is open or processing is on
   let ws = null, open = false, meters = false, retry = 0, stopped = false, hold = false, graphs = null
-  const wanted = () => !stopped && (open || lab.audio.enabled || hold || lab.slow.rate < 1 || lab.desk.on || lab.studio.on || lab.hearing), listening = () => open || lab.audio.enabled || lab.slow.rate < 1 || lab.desk.on || lab.studio.on || lab.hearing, watching = () => open && meters && !document.hidden, playing = () => { const s = P.PlayerAPI._state; return !!s?.item && !s.isPaused }   // the helper only reports while someone can see it, and rests while nothing plays
+  const wanted = () => !stopped && (open || lab.audio.enabled || hold || lab.slow.rate < 1 || lab.desk.on || lab.studio.on || lab.master.on || lab.match || lab.hearing || lab.mini || lab.discord.on || costly), listening = () => open || lab.audio.enabled || lab.slow.rate < 1 || lab.desk.on || lab.studio.on || lab.master.on || lab.hearing, watching = () => open && meters && (!document.hidden || !!window.__space?.floating()), playing = () => { const s = P.PlayerAPI._state; return !!s?.item && !s.isPaused }   // the helper only reports while someone can see it, and rests while nothing plays
   const speed = () => +P.PlayerAPI._state?.speed || 1
-  const payload = () => { const { enabled, preamp, bands, crossfeed, pitch, bypass } = lab.audio; return { enabled, preamp, bands, crossfeed, bypass: !!bypass, pitch: pitch + (lab.keepPitch ? 0 : 12 * Math.log2(speed())) } }
+  const payload = () => { const { enabled, preamp, bands, crossfeed, pitch, bypass, formant } = lab.audio; return { enabled, preamp, bands, crossfeed, formant: !!formant, bypass: !!bypass, pitch: pitch + (lab.keepPitch ? 0 : 12 * Math.log2(speed())) } }
   const analysis = () => graphs && open && !document.hidden ? { ...graphs, on: true } : { on: false }   // the detailed graphs are only worked out while someone can see them
   const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o))
   function connect() {
     clearTimeout(retry); if (!wanted() || ws) return
     const s = ws = new WebSocket('ws://127.0.0.1:47613'); lab.link = 'connecting'
-    s.onopen = () => { s.send(JSON.stringify({ key: KEY, listen: listening(), watch: watching(), playing: playing(), settings: payload(), analysis: analysis(), slow: { rate: lab.slow.rate, keep: lab.slow.keep }, desk: lab.desk, studio: lab.studio, hear: lab.hearing })); sendRoom() }
+    s.onopen = () => { s.send(JSON.stringify({ key: KEY, listen: listening(), watch: watching(), playing: playing(), settings: payload(), analysis: analysis(), slow: { rate: lab.slow.rate, keep: lab.slow.keep }, desk: lab.desk, studio: lab.studio, master: LOGIC.masterPayload(lab.master), match: { on: lab.match, rate: musicRate() }, hear: lab.hearing, ease: easing, every: every(), vitals: costly })); sendRoom(); if (cueNow) send({ cue: cueNow }); told1 = ''; share(true) }
     s.onmessage = e => {
       const d = JSON.parse(e.data); lab.link = 'on'
       if (d.ask) { if (d.ask === 'diag') Promise.resolve(lab.diagnose?.()).then(o => o && lab.sendDiag(o)).catch(err => console.warn('[lab] diagnostics', err)); return }
       if (d.slow) return onSlow(d.slow)
       if (d.hear) return onHeard(d.hear)
       if (d.studio) { lab.craft = d.studio; tell(); window.dispatchEvent(new Event('signal:wave')); return }
+      if (d.outputs || d.cue) return lab.onExtra?.(d)
+      if (d.vitals) { lab.costs = d.vitals; return lab.onCosts?.(d.vitals) }
+      if (d.power) { lab.power = d.power; lab.presence = d.presence ?? lab.presence; dispatchEvent(new Event('signal:power')); return tell() }
+      if (d.presence) { lab.presence = d.presence; return tell() }
+      if (d.memory) { dispatchEvent(new CustomEvent('signal:memory', { detail: d.memory })); return }
+      if (d.do) return lab.onRemote?.(d)
+      if (d.bench) { lab.measured = { ...d.bench, at: Date.now() }; lab.testing = false; return tell() }
       if (d.desk) { lab.mixer = { ...d.desk, at: performance.now() }; lab.onMixer?.(lab.mixer); return }
       lab.data = d; lab.helper = d.v ?? 1; lab.dev = d.dev?.uid ? d.dev : null; if (d.health) lab.health = d.health
       if (lab.helper < 2 && !listening()) return s.close()   // an older helper would keep listening just for diagnostics
       if (lab.dev && lab.dev.uid !== lab.device) moved(lab.dev)
-      tell()
+      tell(!!d.spec)      // true: only a new reading, nothing you set has changed
     }
     s.onclose = () => { if (ws !== s) return; ws = null; lab.link = 'off'; lab.data = lab.health = null; lab.mixer = null; lab.craft = { lag: 0 }; lab.onMixer?.(null); if (lab.slow.on) lab.setSlow(1); tell(); if (wanted()) retry = setTimeout(connect, 2500) }
   }
@@ -65,6 +72,36 @@
   let base = null      // your own settings, while remembered ones for a song or artist are in use
   const sendStudio = () => { send({ listen: listening(), playing: playing(), studio: lab.studio }); settle() }
   lab.setStudio = p => { lab.studio = { ...lab.studio, ...p }; const { bypass, ...keep1 } = lab.studio; if (!base) store.set('studio', keep1); sendStudio(); tell() }
+  // ---- the last stage (audio-helper/master.swift)
+  lab.setMaster = p => { const m = lab.master; lab.master = { ...m, ...p, comp: { ...m.comp, ...p.comp }, limit: { ...m.limit, ...p.limit } }; const { bypass, mono, freeze, ...keep2 } = lab.master; store.set('master', keep2); send({ listen: listening(), playing: playing(), master: LOGIC.masterPayload(lab.master) }); settle(); tell() }
+  lab.dynamics = name => lab.setMaster(LOGIC.applyDynamics(lab.master, LOGIC.DYNAMICS[name] ?? {}))
+  /** Sets the output device to the music's own rate while it plays. Spotify's music is 44.1 kHz unless it says otherwise. */
+  let goal = 44100; const musicRate = () => +P.PlayerAPI._state?.playbackQuality?.playingSampleRateHz || 44100, followRate = () => { const r = musicRate(); if (lab.match && r !== goal) { goal = r; send({ match: { on: true, rate: r } }) } }
+  lab.setMatch = v => { lab.match = v; store.set('match', v); send({ match: { on: v, rate: goal = musicRate() } }); settle(); tell() }
+  lab.askOutputs = () => send({ devices: 1 }); lab.sendCue = c => { cueNow = c; send({ cue: c }) }; let cueNow = null
+  /** Energy, processor and memory of Spotify and Signal Audio every two seconds, while f is given. */
+  lab.watchCosts = f => { lab.onCosts = f; costly = !!f; settle(); send({ vitals: !!f }) }; let costly = false
+  // ---- the menu bar player and Discord. Both only hear about songs while they are switched on
+  const album = i => i?.album?.name ?? i?.metadata?.album_title ?? '', big1 = i => { const l = i?.album?.images ?? i?.images ?? [], b = l.reduce((a, x) => (x.width ?? 0) > (a?.width ?? -1) ? x : a, null) ?? l[0]; return (i?.metadata?.image_xlarge_url ?? b?.url ?? i?.metadata?.image_url ?? '').replace('spotify:image:', 'https://i.scdn.co/image/') }
+  let told1 = '', told2 = ''; const shade = () => getComputedStyle(document.documentElement).getPropertyValue('--spice-button').trim()
+  /** Fills in {song}, {artist}, {album}, {bpm}, {key} and {plays}. A part whose value isn't known disappears with the separator before it. */
+  lab.fill = t => { const s = P.PlayerAPI._state, i = s?.item, f = window.__signal?.facts?.() ?? {}, mine = lab.fm?.data && i && lab.song?.(i.uri, i.name, i.artists?.[0]?.name); return LOGIC.fillText(t, { song: i?.name, artist: (i?.artists ?? []).map(a => a.name).join(', ') || i?.metadata?.artist_name, album: album(i), bpm: f.tempo ? Math.round(f.tempo) : '', key: f.camelot, plays: mine?.plays }) }
+  function share(force) {
+    if (ws?.readyState !== 1) return; const s = P.PlayerAPI._state, i = s?.item, on = playing(), at = lab.heard() ?? raw(), long = length(), pace1 = lab.pace() * speed()
+    if (lab.mini) { const m = { name: i?.name ?? '', artists: (i?.artists ?? []).map(a => a.name).join(', '), image: big1(i), duration: long, position: at, paused: !on, liked: !!liked, speed: pace1, color: shade() }, k = JSON.stringify({ ...m, position: on ? Math.round((Date.now() - at / pace1) / 1500) : Math.round(at / 1000) }); if (force || k !== told1) { told1 = k; send({ now: m }) } }
+    const d = lab.discord; if (d.on && d.id || told2) { const show = d.on && d.id && on && i && /^spotify:(track|episode)/.test(i.uri), a = show ? { details: lab.fill(d.details), state: lab.fill(d.state), ...(d.cover ? { image: big1(i), imageText: lab.fill(d.text) } : {}), ...(d.time && long ? { start: Math.round((Date.now() - at / pace1) / 1000) * 1000, end: Math.round((Date.now() + (long - at) / pace1) / 1000) * 1000 } : {}), ...(d.link && /^spotify:track:/.test(i.uri) ? { link: 'https://open.spotify.com/track/' + i.uri.split(':')[2] } : {}) } : null, k = JSON.stringify([d.on && d.id, a && { ...a, start: a.start && Math.round(a.start / 4000), end: 0 }]); if (force || k !== told2) { told2 = d.on && d.id ? k : ''; send({ presence: { id: d.on ? d.id : '', activity: a } }) } }
+  }
+  let liked = false; const checkLiked = async () => { const u = P.PlayerAPI._state?.item?.uri; if (!lab.mini || !/^spotify:track:/.test(u ?? '')) return; try { liked = !!(await P.LibraryAPI.contains(u))?.[0]; share() } catch {} }
+  lab.setMini = v => { lab.mini = v; store.set('mini', v); settle(); told1 = ''; checkLiked(); share(true); tell() }
+  lab.setDiscord = p => { lab.discord = { ...lab.discord, ...p }; store.set('discord', lab.discord); settle(); share(true); tell() }
+  lab.onRemote = d => { const A = P.PlayerAPI, u = A._state?.item?.uri, f = { toggle: () => playing() ? A.pause() : A.resume(), next: () => A.skipToNext(), previous: () => A.skipToPrevious(), seek: () => Number.isFinite(d.to) && goTo(d.to), show: () => {}, like: async () => { if (!/^spotify:track:/.test(u ?? '')) return; await (liked ? P.LibraryAPI.remove({ uris: [u] }) : P.LibraryAPI.add({ uris: [u] })); liked = !liked; share(true) } }[d.do]; Promise.resolve(f?.()).catch(e => console.warn('[lab] menu bar', e)) }
+  lab.shareNow = share
+  /** Who needs readings, and how often (seconds). The quickest one decides; with nobody asking, four a second keep the time of loops and levels right. */
+  const paces = new Map(), every = () => paces.size ? Math.min(...paces.values()) : .25; let paced = 0
+  lab.every = (who, seconds) => { seconds ? paces.set(who, seconds) : paces.delete(who); const v = every(); if (v !== paced) { paced = v; send({ every: v }) } }
+  lab.setEase = k => { if (k === easing) return; easing = k; send({ ease: k }) }; let easing = 1
+  lab.bench = () => { if (ws?.readyState !== 1 || lab.helper < 10) return false; lab.testing = true; send({ bench: 1 }); tell(); setTimeout(() => { if (lab.testing) { lab.testing = false; tell() } }, 30000); return true }
+  lab.chain = () => LOGIC.chain({ source: (t => t && t !== '—' ? t : null)(document.querySelector('#sig-chip span')?.textContent), playing: playing(), exact: lab.data?.exact, speed: lab.slow.rate, desk: lab.desk.on, studio: lab.studio, craft: lab.craft, audio: lab.audio, master: lab.master, live: lab.data?.master, late: lab.data?.late, dev: lab.dev, on: lab.data?.on, match: lab.data?.match })
   lab.mood = name => { const r = LOGIC.applyMood(lab.studio, LOGIC.MOODS[name]); if (r.keep !== null) lab.setSlowKeep(r.keep); lab.setStudio(r.studio); lab.setSlow(r.speed) }
   const whose = () => { const i = P.PlayerAPI._state?.item; return { uri: i?.uri, artists: (i?.artists ?? []).map(a => a.uri).filter(Boolean) } }, kept = () => store.get('recall', {})
   /** Keeps the current sound for this song or its first artist, or forgets it. */
@@ -128,6 +165,9 @@
   lab.resend = () => send({ settings: payload() })
   /** v: a Lab page is open, so keep measuring. live: that page has meters, so send every reading. */
   lab.show = (v, live = v) => { open = v; meters = live; settle(); send({ listen: listening(), watch: watching(), analysis: analysis() }) }
+  /** For panels elsewhere that show live sound: counts who is watching. Returns a function to stop. */
+  let watchers = 0, pageOpen = false, pageLive = false; const show1 = lab.show; lab.show = (v, live = v) => { pageOpen = v; pageLive = live; show1(pageOpen || watchers > 0, pageLive || watchers > 0) }
+  lab.watch = (seconds = .04) => { const me = {}; watchers++; lab.every(me, seconds); lab.show(pageOpen, pageLive); let done = false; return () => { if (done) return; done = true; watchers--; lab.every(me); lab.show(pageOpen, pageLive) } }
   lab.reset = () => send({ reset: 1 })
 
   // ---- album colours
@@ -209,15 +249,15 @@
   const rowUri = row => { const k = Object.keys(row).find(k => k.startsWith('__reactFiber$')); for (let f = row[k], i = 0; f && i < 14; f = f.return, i++) { const p = f.memoizedProps, u = p?.uri ?? p?.track?.uri ?? p?.item?.uri; if (/^spotify:track:/.test(u)) return u } }
   function paintPages() {
     if (document.hidden || stopped || !songById.size) return
-    for (const row of document.querySelectorAll('.main-trackList-trackListRow')) { const main = row.querySelector('.main-trackList-rowMainContent'), s = lab.song(rowUri(row), main?.firstElementChild?.textContent, main?.querySelector('a[href^="/artist/"]')?.textContent); put(row.querySelector('.main-trackList-rowSectionEnd'), 'fm', s ? `${s.plays.toLocaleString()}×` : '') }
+    if (!ours()) for (const row of document.querySelectorAll('.main-trackList-trackListRow')) { const main = row.querySelector('.main-trackList-rowMainContent'), s = lab.song(rowUri(row), main?.firstElementChild?.textContent, main?.querySelector('a[href^="/artist/"]')?.textContent); put(row.querySelector('.main-trackList-rowSectionEnd'), 'fm', s ? `${s.plays.toLocaleString()}×` : '') }
     const item = P.PlayerAPI._state?.item, s = item && lab.song(item.uri, item.name, item.artists?.[0]?.name); put(document.querySelector('.main-nowPlayingWidget-nowPlaying'), 'fm', s ? count(s.plays) : '')
     const [, type, id] = P.History.location.pathname.split('/'), v = type === 'artist' ? lab.artist(`spotify:artist:${id}`) : type === 'track' ? lab.song(`spotify:track:${id}`) : null, title = document.querySelector('.Root__main-view .main-entityHeader-title, .Root__main-view [data-testid="adaptiveEntityTitle"]')
     for (const e of document.querySelectorAll('[data-fm-head]')) if (e !== title) delete e.dataset.fmHead
     put(title, 'fmHead', v ? `You: ${count(v.plays)} · ${v.min.toLocaleString()} min · your #${v.rank.toLocaleString()} ${type === 'artist' ? 'artist' : 'song'}` : '')
   }
   // Spotify's page tells us when rows appear; several changes in a row are handled once.
-  let pageWait = 0; const paintNow = () => { pageWait = 0; try { paintPages() } catch (e) { console.warn('[lab] page stats', e) } }, paintSoon = () => { if (!pageWait && !document.hidden) pageWait = setTimeout(paintNow, 220) }
-  const pageWatch = new MutationObserver(paintSoon), hook = () => { pageWatch.disconnect(); for (const e of [document.querySelector('.Root__main-view'), document.querySelector('.Root__now-playing-bar')]) if (e) pageWatch.observe(e, { childList: true, subtree: true }); paintSoon() }, unHistory = P.History.listen?.(() => { paintSoon(); setTimeout(paintSoon, 900) })
+  let pageWait = 0, painted = 0; const paintNow = () => { pageWait = 0; painted = performance.now(); try { if (!ours()) window.__colors?.mark?.(); paintPages() } catch (e) { console.warn('[lab] page stats', e) } }, paintSoon = () => { if (!pageWait && !document.hidden) pageWait = setTimeout(paintNow, performance.now() - painted > 500 ? 16 : 220) }
+  const pageWatch = new MutationObserver(paintSoon), ours = () => /^\/(dna|lab|dj|space|everynoise|lyrics)\b/.test(P.History.location.pathname), hook = () => { pageWatch.disconnect(); for (const e of [ours() ? null : document.querySelector('.Root__main-view'), document.querySelector('.Root__now-playing-bar')]) if (e) pageWatch.observe(e, { childList: true, subtree: true }); paintSoon() }, unHistory = P.History.listen?.(() => { hook(); if (!ours()) setTimeout(paintSoon, 900) })
   wait(() => document.querySelector('.Root__main-view') && document.querySelector('.Root__now-playing-bar')).then(hook); document.addEventListener('visibilitychange', paintSoon)
   const unlistenPages = () => { pageWatch.disconnect(); unHistory?.(); clearTimeout(pageWait); document.removeEventListener('visibilitychange', paintSoon) }
 
@@ -243,11 +283,11 @@
   async function changed() {
     const s = P.PlayerAPI._state, item = s?.item, now = Date.now(), on = !!item && !s.isPaused && !s.isBuffering
     if (since) { heard += Math.min(now - since, left + 1500); since = 0 }
-    clearTimeout(alarm); followSlow()
+    clearTimeout(alarm); followSlow(); followRate(); share()
     if (playing() !== was) { was = playing(); send({ playing: was }) }
     if (speed() !== rate) { rate = speed(); if (!lab.keepPitch) lab.resend() }
     const fresh = item?.uri !== uri, first = uri === null
-    if (fresh) { uri = item?.uri; heard = 0; logged = false }
+    if (fresh) { uri = item?.uri; heard = 0; logged = false; liked = false; checkLiked() }
     if (on) { since = now; left = Math.max(0, (+s.duration || 6e5) - (+s.positionAsOfTimestamp || 0)) / speed(); if (!logged) alarm = setTimeout(() => { heard += Math.min(Date.now() - since, left + 1500); since = Date.now(); heard >= 29900 ? record() : changed() }, Math.max(50, 30000 - heard)) }
     if (!fresh) return
     recall(); if (!first) lab.reset(); tell(); paintSoon()

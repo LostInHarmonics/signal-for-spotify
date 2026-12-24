@@ -3,10 +3,10 @@
 C="$HOME/.config/spicetify"; INI="$C/config-xpui.ini"; RECEIPT="$C/signal-for-spotify.receipt"; KEPT="$C/signal-for-spotify.kept"; STATE="${XDG_STATE_HOME:-$HOME/.local/state}/spicetify"
 AUDIO_APP="$HOME/Applications/Signal Audio.app"; AUDIO_DATA="$HOME/Library/Application Support/Signal Audio"; KEEPER=local.signal.audio.keeper; AGENT="$HOME/Library/LaunchAgents/$KEEPER.plist"
 UNDO="$HOME/Library/Caches/signal-for-spotify-undo"; NAMEFILE="$PWD/lab-tab/statsfm-user"
-EXTENSIONS=(signal-colors.js signal-core.js signal-lab.js signal-layout.js signal-lyrics.js signal-speed.js signal.js); APPS=(dj dna everynoise lab)
+EXTENSIONS=(signal-colors.js signal-core.js signal-lab.js signal-layout.js signal-lyrics.js signal-space.js signal-speed.js signal.js); APPS=(dj dna everynoise lab space)
 # Text that only Signal's own version of a file has. All of a line's words must be there.
-typeset -A MARKS; MARKS=(Extensions/signal.js '__signal sig-chip' Extensions/signal-colors.js '__colors signal:colors' Extensions/signal-core.js '__sig signal-engine' Extensions/signal-lab.js '__lab signal:tint' Extensions/signal-layout.js '__signal sig-' Extensions/signal-lyrics.js '__signal sig-' Extensions/signal-speed.js '__speed sig-speed'
-  CustomApps/dj/index.js 'dj-root __dj'  CustomApps/dna/index.js 'dna-root __sig' CustomApps/everynoise/index.js 'EN_DATA en-heat' CustomApps/lab/index.js 'lab-helper __lab' Themes/Signal/user.css 'SIGNAL --sig-line')
+typeset -A MARKS; MARKS=(Extensions/signal.js '__signal sig-chip' Extensions/signal-colors.js '__colors signal:colors' Extensions/signal-core.js '__sig signal-engine' Extensions/signal-lab.js '__lab signal:tint' Extensions/signal-layout.js '__signal sig-' Extensions/signal-lyrics.js '__signal sig-' Extensions/signal-space.js '__space sig-nav' Extensions/signal-speed.js '__speed sig-speed'
+  CustomApps/dj/index.js 'dj-root __dj'  CustomApps/dna/index.js 'dna-root __sig' CustomApps/everynoise/index.js 'EN_DATA en-heat' CustomApps/lab/index.js 'lab-helper __lab' CustomApps/space/index.js 'space-root __space' Themes/Signal/user.css 'SIGNAL --sig-line')
 app_files=(index.js style.css manifest.json); theme_files=(user.css color.ini)
 
 # Every removal goes through here. Only Signal's own places and Spicetify's working copies can be removed, never a folder above them.
@@ -14,7 +14,7 @@ wipe() {
   local p="${1:?nothing to remove}"
   case "$p" in *..*) echo "refused to remove $p"; return 1 ;; esac
   case "$p" in
-    "$INI"|"$RECEIPT"|"$C"/Extensions/signal*.js|"$C"/CustomApps/(dj|dna|everynoise|lab)|"$C"/CustomApps/(dj|dna|everynoise|lab)/?*|"$C"/Themes/Signal|"$C"/Themes/Signal/?*|"$STATE"/(Backup|Extracted)|"$AUDIO_APP"|"$AUDIO_DATA"|"$AUDIO_DATA"/?*|"$AGENT"|"$NAMEFILE"|"$UNDO"|"$UNDO"/?*|*.signal-undo|*/Contents/Resources/Apps|*/Contents/Resources/Apps/xpui/?*) rm -rf -- "${p:?}" 2>/dev/null ;;
+    "$INI"|"$RECEIPT"|"$C"/Extensions/signal*.js|"$C"/CustomApps/(dj|dna|everynoise|lab|space)|"$C"/CustomApps/(dj|dna|everynoise|lab|space)/?*|"$C"/Themes/Signal|"$C"/Themes/Signal/?*|"$STATE"/(Backup|Extracted)|"$AUDIO_APP"|"$AUDIO_DATA"|"$AUDIO_DATA"/?*|"$AGENT"|"$NAMEFILE"|"$UNDO"|"$UNDO"/?*|*.signal-undo|*/Contents/Resources/Apps|*/Contents/Resources/Apps/xpui/?*) rm -rf -- "${p:?}" 2>/dev/null ;;
     *) echo "refused to remove $p"; return 1 ;;
   esac
 }

@@ -1,7 +1,7 @@
 import { shortestPath, distances } from './graph.mjs'
 import { shrunkShare, milestone } from './genres.mjs'
 import { rng } from './rng.mjs'
-import { wilson, effectiveCount, hhi, mean } from './stats.mjs'
+import { wilson, effectiveCount, hhi } from './stats.mjs'
 
 /**
  * Everything the Every Noise page needs, one row per genre. ctx as in dna.mjs; totals = totals() for the chosen period.
@@ -105,4 +105,3 @@ export function iceberg(ctx, totals, { perLevel = 24, least = 5 } = {}) {
   for (const l of levels) l.artists = l.artists.sort((x, y) => y[1] - x[1]).slice(0, perLevel)
   return { levels, unknown }
 }
-export const averageShare = table => mean(table.rows.filter(r => r.known).map(r => r.share))

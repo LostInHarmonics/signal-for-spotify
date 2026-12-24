@@ -49,13 +49,13 @@
       const l = song.lines[i], row = this.rows[i]; if (!l) return
       if (l.rest) { const d = (l.end - l.start) / 3; row.s.forEach((x, k) => { x.className = t >= l.start + d * k ? 'sung' : '' }); return }
       if (!words) { row.s[0].className = 'sung'; return }
-      row.s.forEach((x, k) => { const w = l.words[k], c = t >= w.start ? 'sung' : ''; if (x.className !== c) { const ms = c && playing() ? Math.max(60, Math.min(4000, w.end - Math.max(t, w.start))) : 0; x.style.transition = ms ? `background-position ${Math.round(ms)}ms steps(${Math.max(3, Math.round(ms / 16.7))})` : 'none'; x.className = c } })
+      row.s.forEach((x, k) => { const w = l.words[k], c = t >= w.start ? 'sung' : ''; if (x.className !== c) { const ms = c && playing() ? Math.max(60, Math.min(4000, w.end - Math.max(t, w.start))) : 0; x.style.transition = ms ? `background-position ${Math.round(ms)}ms steps(${Math.max(3, Math.round(ms / (window.__signalCare?.step ? 80 : this.small ? 50 : 30)))})` : 'none'; x.className = c } })
     }
     stop() { this.ro.disconnect(); clearTimeout(this.wait) }
   }
   function draw() { for (const v of views) v.draw(); dress(); fill(); tick() }
   function tick() {
-    clearTimeout(timer); if (!views.size || document.hidden) return; const t = now(); for (const v of views) v.show(t); if (!song?.synced || !playing()) return
+    clearTimeout(timer); if (!views.size || document.hidden && !window.__space?.floating()) return; const t = now(); for (const v of views) v.show(t); if (!song?.synced || !playing()) return
     const i = X.at(song.lines, t), l = song.lines[i]; let n = X.next(song.lines, t); if (l?.rest) { const d = (l.end - l.start) / 3; n = Math.min(n, l.start + d * (Math.floor((t - l.start) / d) + 1)) }
     if (Number.isFinite(n)) timer = setTimeout(tick, Math.max(12, (n - t) / ((+state().speed || 1) * (window.__lab?.pace?.() ?? 1)) + 3))
   }
@@ -150,6 +150,6 @@
   events?.addListener('update', onUpdate); document.addEventListener('visibilitychange', onView); document.addEventListener('fullscreenchange', onFull); const off = P.History.listen?.(route)
   const rail = await until(() => q('.Root__right-sidebar')); if (rail) watch.observe(rail, { childList: true, subtree: true })
   const foot = await until(() => q('.main-nowPlayingBar-extraControls') && q('.Root__now-playing-bar')); if (foot) { mountButton(); barWatch.observe(foot, { childList: true, subtree: true }) } window.addEventListener('keydown', onEsc)
-  window.addEventListener('lab:recount', fill); window.__lyrics = { side, flip, song: () => song, status: () => status, now, tick, change, stop() { clearTimeout(timer); clearTimeout(soon); events?.removeListener('update', onUpdate); document.removeEventListener('visibilitychange', onView); document.removeEventListener('fullscreenchange', onFull); off?.(); watch.disconnect(); barWatch.disconnect(); window.removeEventListener('keydown', onEsc); button.remove(); closePage(); window.removeEventListener('lab:recount', fill); if (mini) { mini.view.stop(); mini.ro.disconnect(); mini.box.remove() } document.body.classList.remove('ly-side-on'); style.remove() } }
+  window.addEventListener('lab:recount', fill); window.__lyrics = { /** Lines with times for any song: [{ t (seconds), words }], or [] when Spotify has none or they aren't timed. */ async lines(id, image) { const r = X.parse(await fetchLyrics(id, image), [], 0); return !r?.synced ? [] : r.lines.map(l => ({ t: l.start / 1000, words: l.rest ? '♪' : 'la' })) }, attach(box, small = true) { const v = new View(box, small); views.add(v); v.draw(); wake(); return () => { views.delete(v); v.stop() } }, side, flip, song: () => song, status: () => status, now, tick, change, stop() { clearTimeout(timer); clearTimeout(soon); events?.removeListener('update', onUpdate); document.removeEventListener('visibilitychange', onView); document.removeEventListener('fullscreenchange', onFull); off?.(); watch.disconnect(); barWatch.disconnect(); window.removeEventListener('keydown', onEsc); button.remove(); closePage(); window.removeEventListener('lab:recount', fill); if (mini) { mini.view.stop(); mini.ro.disconnect(); mini.box.remove() } document.body.classList.remove('ly-side-on'); style.remove() } }
   route(); change()
 })()

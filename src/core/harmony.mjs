@@ -71,12 +71,14 @@ export function transition(a, b, { weights = WEIGHTS, likeness, sound, energySte
 /** Energy the set should have at each point, 0-1. */
 export const CURVES = { level: { name: 'Steady', at: () => null }, build: { name: 'Build up', at: t => 0.35 + 0.55 * t }, wave: { name: 'Waves', at: t => 0.6 + 0.25 * Math.sin(t * Math.PI * 4 - Math.PI / 2) }, peak: { name: 'Peak, then ease off', at: t => 0.4 + 0.5 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.62) }, cool: { name: 'Wind down', at: t => 0.8 - 0.5 * t } }
 
+/** A curve drawn by hand: points [[0-1, energy], …], straight lines between them. */
+export function drawnCurve(points) { const p = [...points].sort((a, b) => a[0] - b[0]); return t => { if (!p.length) return null; if (t <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (t <= p[i][0]) { const [x, y] = p[i - 1], [u, v] = p[i]; return u === x ? v : y + (v - y) * (t - x) / (u - x) } return p.at(-1)[1] } }
 /**
  * Orders songs so each one follows well from the last. Picks among the best few at random (seeded) so results vary but can be repeated.
  * artistGap: songs before the same artist may return. maxPerArtist: most songs by one artist.
  */
 export function smartShuffle(songs, { length = songs.length, start = null, weights = WEIGHTS, artistGap = 3, maxPerArtist = Infinity, curve = 'level', chance = 0.25, seed = 1, likeness, sound, now, halves } = {}) {
-  const random = rng(seed), left = songs.slice(), used = new Map(), out = [], reasons = [], shape = CURVES[curve]?.at ?? (() => null)
+  const random = rng(seed), left = songs.slice(), used = new Map(), out = [], reasons = [], shape = Array.isArray(curve) ? drawnCurve(curve) : CURVES[curve]?.at ?? (() => null)
   const take = s => { left.splice(left.indexOf(s), 1); out.push(s); for (const a of s.artists ?? []) used.set(a, [(used.get(a)?.[0] ?? 0) + 1, out.length]) }
   const allowed = s => (s.artists ?? []).every(a => { const u = used.get(a); return !u || (u[0] < maxPerArtist && out.length - u[1] >= artistGap) })
   if (!left.length) return { songs: [], reasons, stopped: null }

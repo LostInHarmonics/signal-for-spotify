@@ -25,6 +25,15 @@ export function describe(a) {
     ...rhythm(S, beats, top), ...dynamics(S, a.track?.loudness ?? null, top), len: Math.round(a.track?.duration ?? S.at(-1).start + S.at(-1).duration),
   }
 }
+/** Only part of a song, as if it were a song of its own. Loudness is measured from that part, because Spotify's number is for the whole song. */
+export function clip(a, from, to) {
+  const inside = l => (l ?? []).filter(x => x.start >= from - 0.05 && x.start < to), segments = inside(a.segments).map(s => ({ ...s, start: s.start - from })); if (!segments.length) return null
+  let e = 0, d = 0; for (const s of segments) { e += 10 ** (s.loudness_max / 10) * s.duration; d += s.duration } return { track: { ...a.track, loudness: d ? 10 * Math.log10(e / d) - 3 : null, duration: to - from }, segments, beats: inside(a.beats).map(b => ({ ...b, start: b.start - from })), bars: inside(a.bars).map(b => ({ ...b, start: b.start - from })) }
+}
+/** Spotify's sections, with ones shorter than `least` seconds joined to the one before: [[from, to]]. */
+export function sectionsOf(a, least = 12) { const l = a?.sections?.filter(s => s.duration > 0) ?? [], out = []; for (const s of l) { const end = s.start + s.duration; if (out.length && (s.duration < least || out.at(-1)[1] - out.at(-1)[0] < least)) out.at(-1)[1] = end; else out.push([s.start, end]) } return out }
+/** Every section described: [{ from, to, d }]. Sections with too little in them are left out. */
+export const describeSections = a => sectionsOf(a).map(([from, to]) => { const c = clip(a, from, to), d = c && describe(c); return d && { from: Math.round(from * 10) / 10, to: Math.round(to * 10) / 10, d } }).filter(Boolean)
 /** When something new is struck: the loudness jumps by at least 4 dB, in a stretch that isn't nearly silent. */
 export const onsets = (segments, top = Math.max(...segments.map(s => s.loudness_max))) => segments.filter((s, i) => i && s.loudness_max > top - 30 && s.loudness_max - s.loudness_start >= 4).map(s => s.start + (s.loudness_max_time ?? 0) * 0.5)
 
@@ -64,7 +73,7 @@ export class SoundMap {
     this.ids = entries.map(e => e[0]); this.at = new Map(this.ids.map((id, i) => [id, i])); this.parts = {}; const n = entries.length; let s = seed; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
     for (const [name, f] of Object.entries(PARTS)) {
       const rows = entries.map(e => f(e[1])), w = rows[0]?.length ?? 0, mean = Array(w).fill(0), sd = Array(w).fill(0); for (const r of rows) r.forEach((x, i) => { mean[i] += x / n }); for (const r of rows) r.forEach((x, i) => { sd[i] += (x - mean[i]) ** 2 / n })
-      const data = new Float32Array(n * w); rows.forEach((r, k) => r.forEach((x, i) => { const z = (x - mean[i]) / Math.max(Math.sqrt(sd[i]), LEAST[name](i)); data[k * w + i] = Math.max(-4, Math.min(4, z)) })); this.parts[name] = { w, data, cut: null }
+      const norm = r => r.map((x, i) => Math.max(-4, Math.min(4, (x - mean[i]) / Math.max(Math.sqrt(sd[i]), LEAST[name](i))))), data = new Float32Array(n * w); rows.forEach((r, k) => data.set(norm(r), k * w)); this.parts[name] = { w, data, cut: null, place: d => norm(f(d)) }
     }
     // how far apart two songs of this library usually are
     for (const p of Object.values(this.parts)) { const d = []; if (n > 1) for (let i = 0; i < sample; i++) { const a = Math.floor(rnd() * n) % n; let b = Math.floor(rnd() * n) % n; if (a === b) b = (b + 1) % n; d.push(this.far(p, a, b)) } p.cut = Float32Array.from(d).sort() }
@@ -79,6 +88,12 @@ export class SoundMap {
     const i = this.at.get(id); if (i === undefined) return null; const names = Object.keys(this.parts).filter(k => weights[k] > 0), all = names.reduce((s, k) => s + weights[k], 0) || 1, best = []
     for (let j = 0; j < this.size; j++) { if (j === i || skip(this.ids[j])) continue; let s = 0; for (const k of names) s += weights[k] / all * this.far(this.parts[k], i, j); if (best.length < limit || s < best.at(-1)[0]) { let at = best.length; while (at > 0 && best[at - 1][0] > s) at--; best.splice(at, 0, [s, j]); if (best.length > limit) best.pop() } }
     return best.map(([, j]) => { const parts = this.compare(id, this.ids[j]); return { id: this.ids[j], parts, score: names.reduce((s, k) => s + weights[k] / all * parts[k], 0) } }).sort((a, b) => b.score - a.score)
+  }
+  /** The closest to a sound that isn't in the map, given by its description. */
+  nearTo(d, { limit = 40, weights = PART_WEIGHTS, skip = () => false } = {}) {
+    const names = Object.keys(this.parts).filter(k => weights[k] > 0), all = names.reduce((s, k) => s + weights[k], 0) || 1, at = Object.fromEntries(names.map(k => [k, this.parts[k].place(d)])), gap = (k, j) => { const { w, data } = this.parts[k], q = at[k]; let s = 0; for (let i = 0, y = j * w; i < w; i++, y++) { const x = q[i] - data[y]; s += x * x } return Math.sqrt(s / w) }, best = []
+    for (let j = 0; j < this.size; j++) { if (skip(this.ids[j])) continue; let s = 0; for (const k of names) s += weights[k] / all * gap(k, j); if (best.length < limit || s < best.at(-1)[0]) { let i = best.length; while (i > 0 && best[i - 1][0] > s) i--; best.splice(i, 0, [s, j]); if (best.length > limit) best.pop() } }
+    return best.map(([, j]) => { const parts = Object.fromEntries(names.map(k => [k, this.rank(this.parts[k], gap(k, j))])); return { id: this.ids[j], parts, score: names.reduce((s, k) => s + weights[k] / all * parts[k], 0) } }).sort((a, b) => b.score - a.score)
   }
   /** Checks the map against something it was never told: how often a song's nearest neighbour is by the same artist, against pure chance. */
   check(artistOf, tries = 400) { let hit = 0, n = 0, chance = 0; const count = new Map(); for (const id of this.ids) { const a = artistOf(id); count.set(a, (count.get(a) ?? 0) + 1) } const step = Math.max(1, Math.floor(this.size / tries)); for (let i = 0; i < this.size; i += step) { const a = artistOf(this.ids[i]), same = count.get(a) - 1; if (a === undefined || same < 1) continue; n++; chance += same / (this.size - 1); if (artistOf(this.near(this.ids[i], { limit: 1 })[0]?.id) === a) hit++ } return n ? { songs: n, hit: hit / n, chance: chance / n } : null }
