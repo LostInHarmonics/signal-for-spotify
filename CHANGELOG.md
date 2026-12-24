@@ -1,5 +1,12 @@
 # Changes
 
+## 2.3.0-beta.2
+
+- **Sound and mixing come first**: in the sidebar, in the guides, and the first time you open Signal. The tutorial has a first evening for audiophiles
+- **System adds up.** The headline was an average of 30 seconds while the rows showed the last two. Now every row and the total cover the same time, and there is a *Together* row
+- Spotify's graphics process has its own row. It was counted under "other parts"
+- The memory of the page's scripts is no longer shown as if it were all of the page's memory
+
 ## 2.3.0-beta.1
 
 - **Colors that fill the window.** Schemes are stronger in light, dark and black, and cards stand clearly apart from the page. **Customize > Fill the background with color** switches it off

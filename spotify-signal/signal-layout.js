@@ -48,7 +48,7 @@
   const APPS = (await Promise.all((Spicetify.Config.custom_apps ?? []).map(async id => { try { const j = await (await fetch(`spicetify-routes-${id}.json`)).json(), n = j.name; return { id, name: typeof n === 'string' ? n : n?.[Spicetify.Locale?.getLocale?.()] ?? n?.en ?? id, icon: j.icon ?? '', on: j['active-icon'] ?? j.icon ?? '' } } catch { return null } }))).filter(Boolean)
   // Signal's own pages share a sidebar, so the library column needs only one button for them. It returns to the page you used last.
   const OURS = ['dna', 'everynoise', 'lab', 'dj', 'space'], WAVE = on => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${on ? 3 : 2}" stroke-linecap="round"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4"/></svg>`
-  let last = localStorage.getItem('signal:last') ?? 'dna'
+  let last = localStorage.getItem('signal:last') ?? 'lab'      // the first time, the sound that is playing
   const strip = h('nav', { id: 'sig-tabs', 'aria-label': 'Your tabs' }); let stripKey = '', wasShut = null
   function drawTabs(force) {
     const nav = q('.Root__nav-bar'), here = P.History.location?.pathname ?? '', closed = shut(); if (!nav) return

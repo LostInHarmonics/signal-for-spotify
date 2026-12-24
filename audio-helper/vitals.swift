@@ -6,11 +6,17 @@ import IOKit.ps
 /// What Spotify and this helper cost right now, from the kernel's own counters. Only their processes are read, and only while a page shows it.
 final class Vitals {
     struct Use { var cpu = 0.0, energy = 0.0, wake = 0.0, mem = 0.0, gpu = 0.0 }
-    private var last: [pid_t: Use] = [:], at = 0.0; private let toMs: Double
+    private var last: [pid_t: Use] = [:], chip: [pid_t: Bool] = [:], at = 0.0; private let toMs: Double
     init() { var tb = mach_timebase_info_data_t(); mach_timebase_info(&tb); toMs = Double(tb.numer) / Double(tb.denom) / 1e6 }
     private func path(_ p: pid_t) -> String { var b = [CChar](repeating: 0, count: 4096); return proc_pidpath(p, &b, 4096) > 0 ? String(cString: b) : "" }
     /// Which part a process is, or nil for everything that isn't ours or Spotify's.
-    static func part(_ path: String, own: Bool) -> String? { if own { return "helper" }; guard path.contains("/Spotify.app/") else { return nil }; if path.contains("(Renderer)") { return "page" }; if path.contains("(GPU)") { return "graphics" }; return path.hasSuffix("/MacOS/Spotify") ? "app" : "other" }
+    static func part(_ path: String, own: Bool, gpu: Bool = false) -> String? { if own { return "helper" }; guard path.contains("/Spotify.app/") else { return nil }; if path.contains("(Renderer)") { return "page" }; if gpu || path.contains("(GPU)") { return "graphics" }; return path.hasSuffix("/MacOS/Spotify") ? "app" : "other" }
+    /// Spotify's graphics process has the same file name as its other helpers. Only what it was started with tells it apart, and that never changes, so it is read once.
+    private func isGraphics(_ p: pid_t) -> Bool {
+        if let known = chip[p] { return known }; var m = [CTL_KERN, KERN_PROCARGS2, p], n = 0; guard sysctl(&m, 3, nil, &n, nil, 0) == 0, n > 0 else { return false }
+        var b = [UInt8](repeating: 0, count: n); guard sysctl(&m, 3, &b, &n, nil, 0) == 0 else { return false }; let yes = Self.startedForGraphics(b.prefix(n)); chip[p] = yes; return yes
+    }
+    static func startedForGraphics(_ b: ArraySlice<UInt8>) -> Bool { b.split(separator: 0).contains { $0.elementsEqual(Array("--type=gpu-process".utf8)) } }
     /// Graphics time in nanoseconds so far, for each process.
     private func graphics() -> [pid_t: Double] {
         var it = io_iterator_t(), out: [pid_t: Double] = [:]; guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOAccelerator"), &it) == KERN_SUCCESS else { return out }; defer { IOObjectRelease(it) }
@@ -21,9 +27,9 @@ final class Vitals {
     /// Use since the last call: processor and graphics in percent of one core or the chip, energy in milliwatts, memory in MB. Nil the first time.
     func read() -> [String: Any]? {
         let now = Double(DispatchTime.now().uptimeNanoseconds) / 1e9, d = now - at, first = at == 0 || d > 30, me = getpid(); at = now; var pids = [pid_t](repeating: 0, count: 8192); let n = Int(proc_listallpids(&pids, Int32(pids.count * 4))), gpu = graphics(); var parts: [String: Use] = [:], next: [pid_t: Use] = [:]
-        for p in pids.prefix(max(0, n)) where p > 0 { guard let k = Self.part(path(p), own: p == me) else { continue }; var i = rusage_info_v6(); let r = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(p, RUSAGE_INFO_V6, $0) } }; guard r == 0 else { continue }
+        for p in pids.prefix(max(0, n)) where p > 0 { let name = path(p); guard let k = Self.part(name, own: p == me, gpu: name.contains("/Spotify.app/") && name.hasSuffix("Helper") && isGraphics(p)) else { continue }; var i = rusage_info_v6(); let r = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(p, RUSAGE_INFO_V6, $0) } }; guard r == 0 else { continue }
             let u = Use(cpu: Double(i.ri_user_time + i.ri_system_time) * toMs, energy: Double(i.ri_energy_nj) / 1e6, wake: Double(i.ri_pkg_idle_wkups + i.ri_interrupt_wkups), mem: Double(i.ri_phys_footprint) / 1048576, gpu: gpu[p] ?? 0); next[p] = u; var s = parts[k] ?? Use(); s.mem += u.mem; if let o = last[p] { s.cpu += (u.cpu - o.cpu) / d / 10; s.energy += (u.energy - o.energy) / d; s.wake += (u.wake - o.wake) / d; s.gpu += max(0, u.gpu - o.gpu) / 1e9 / d * 100 }; parts[k] = s }
-        last = next; guard !first else { return nil }; func r1(_ v: Double) -> Double { (v * 10).rounded() / 10 }
+        last = next; chip = chip.filter { next[$0.key] != nil }; guard !first else { return nil }; func r1(_ v: Double) -> Double { (v * 10).rounded() / 10 }
         return ["parts": parts.mapValues { ["cpu": r1($0.cpu), "mw": r1($0.energy), "wake": r1($0.wake), "mb": $0.mem.rounded(), "gpu": r1($0.gpu)] }, "full": Self.battery()["wh"] ?? NSNull()]
     }
     /// On battery or not, how full, and how much a full charge holds (watt-hours). Empty on a Mac without a battery.

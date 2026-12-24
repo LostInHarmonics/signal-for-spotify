@@ -4,13 +4,31 @@ Everything Signal can do, in short. The [tutorial](TUTORIAL.md) shows how, step 
 
 All of Signal's pages share one sidebar. Open it with the waveform button above your library, or press Cmd + J and type a page's name.
 
-## You
+## Sound
 
-**Overview.** Totals, your most played artists, songs, genres and albums, a heatmap that zooms from all years to five-minute steps, and 28 statistics. Periods from today to lifetime, single years, or any dates, and a comparison between two. Hover a number for its meaning, formula and range; *est* marks an estimate. Export as a web page, CSV or JSON.
+These pages need Signal Audio, a small menu bar app that is installed with the rest. Every change fades in, and switching devices never makes the sound suddenly louder. **Hear the original** plays the untouched song at the same loudness.
 
-**Habits.** What you play at night, on weekends or in winter more than at other times. Songs you leave early, how long songs take to stick, how your taste moved between two dates, and the parts of songs you go back to.
+**Live.** Spectrum, spectrogram or waterfall, stereo picture, loudness (LUFS), true peak and dynamics. [How it measures](DSP.md).
 
-**Memory.** Pick a day, month, year or range and see what it was like. **Play it again** queues the original plays in order, your top songs, or a mix. Eras are found automatically; rename them and add notes and pictures.
+![The steps from the stream to the headphones, light](images/signal-path-light.jpg)
+
+**Signal path.** Every step from the file to your ears with its delay, whether Spotify's output is bit-exact, matching your Mac's output to the music's sample rate, a silent measurement of distortion, and whether every part works.
+
+**Equalizer.** Up to 12 bands you drag, or 31 fixed ones. Corrections for your headphones from [AutoEq](https://github.com/jaakkopasanen/AutoEq)'s measurements, room correction from a WAV file, crossfeed, speakers in a room, presets, and settings for each output device.
+
+**Dynamics.** Compressor, limiter, four-band compressor, dynamic equalizer, and delay, level and mono for the channels.
+
+**Effects.** Speed and pitch, slowed + reverb, tape, stereo width, separate tone for the middle and the sides, spectral freeze. **Take the song apart** separates the voice with macOS's own neural model, and splits the rest into drums, bass and instruments by their shape, so those leak into each other a little. **Remember this sound** brings settings back for a song or an artist.
+
+## Mix
+
+**Decks.** Switch the mixer on, load a song on the other deck and press **Mix in**. Signal loops the last beats of the playing song, starts the next one silently, lines up the beats and fades over: as a blend, echo out, filter sweep, reverb wash or a cut on the bar. **Spotify plays one song at a time**, so two full songs never run together, and decks 3 and 4 hold loops. Each deck has loops, eight cue pads, EQ, a filter, four effects on the beat, an XY pad and a beat grid you can correct. **Rehearse** plays the change-over and brings you back. **Automix** goes on by itself, away from singing where the lyrics are timed. **Headphones** sends the next song to a second output. **Controllers** connects MIDI controllers, with lights and motor faders. Names like *Chorus* and *Drop* are estimates from loudness.
+
+**Set planner.** Choose a source and what matters, then **Make the set**. Hover a percentage to see why two songs fit. Drag, or Alt + arrow keys, to reorder. Draw the energy you want, and see keys on a wheel.
+
+![A workspace with the player, lyrics and a spectrum, dark](images/workspace-dark.jpg)
+
+**Workspace.** A board of panels you choose, move and resize. **Pop out** puts one in its own window that stays on top. The three buttons at the top right switch between boards for listening, sound and mixing. [Plugins](PLUGINS.md) can add panels.
 
 ## Music
 
@@ -22,31 +40,13 @@ All of Signal's pages share one sidebar. Open it with the waveform button above 
 
 **Connections.** Your artists and genres as a network, galaxy, landscape, river, calendar, world map or timeline. Click a dot for its role; **Path from here** finds the strongest chain to another.
 
-## Sound
+## You
 
-These pages need Signal Audio, a small menu bar app that is installed with the rest. Every change fades in, and switching devices never makes the sound suddenly louder. **Hear the original** plays the untouched song at the same loudness.
+**Overview.** Totals, your most played artists, songs, genres and albums, a heatmap that zooms from all years to five-minute steps, and 28 statistics. Periods from today to lifetime, single years, or any dates, and a comparison between two. Hover a number for its meaning, formula and range; *est* marks an estimate. Export as a web page, CSV or JSON.
 
-**Live.** Spectrum, spectrogram or waterfall, stereo picture, loudness (LUFS), true peak and dynamics. [How it measures](DSP.md).
+**Habits.** What you play at night, on weekends or in winter more than at other times. Songs you leave early, how long songs take to stick, how your taste moved between two dates, and the parts of songs you go back to.
 
-**Equalizer.** Up to 12 bands you drag, or 31 fixed ones. Corrections for your headphones from [AutoEq](https://github.com/jaakkopasanen/AutoEq)'s measurements, room correction from a WAV file, crossfeed, speakers in a room, presets, and settings for each output device.
-
-**Effects.** Speed and pitch, slowed + reverb, tape, stereo width, separate tone for the middle and the sides, spectral freeze. **Take the song apart** separates the voice with macOS's own neural model, and splits the rest into drums, bass and instruments by their shape, so those leak into each other a little. **Remember this sound** brings settings back for a song or an artist.
-
-**Dynamics.** Compressor, limiter, four-band compressor, dynamic equalizer, and delay, level and mono for the channels.
-
-![The steps from the stream to the headphones, light](images/signal-path-light.jpg)
-
-**Signal path.** Every step from the file to your ears with its delay, whether Spotify's output is bit-exact, matching your Mac's output to the music's sample rate, a silent measurement of distortion, and whether every part works.
-
-## Mix
-
-**Decks.** Switch the mixer on, load a song on the other deck and press **Mix in**. Signal loops the last beats of the playing song, starts the next one silently, lines up the beats and fades over: as a blend, echo out, filter sweep, reverb wash or a cut on the bar. **Spotify plays one song at a time**, so two full songs never run together, and decks 3 and 4 hold loops. Each deck has loops, eight cue pads, EQ, a filter, four effects on the beat, an XY pad and a beat grid you can correct. **Rehearse** plays the change-over and brings you back. **Automix** goes on by itself, away from singing where the lyrics are timed. **Headphones** sends the next song to a second output. **Controllers** connects MIDI controllers, with lights and motor faders. Names like *Chorus* and *Drop* are estimates from loudness.
-
-**Set planner.** Choose a source and what matters, then **Make the set**. Hover a percentage to see why two songs fit. Drag, or Alt + arrow keys, to reorder. Draw the energy you want, and see keys on a wheel.
-
-![A workspace with the player, lyrics and a spectrum, dark](images/workspace-dark.jpg)
-
-**Workspace.** A board of panels you choose, move and resize. **Pop out** puts one in its own window that stays on top. The three buttons at the top right switch between boards for listening, sound and mixing. [Plugins](PLUGINS.md) can add panels.
+**Memory.** Pick a day, month, year or range and see what it was like. **Play it again** queues the original plays in order, your top songs, or a mix. Eras are found automatically; rename them and add notes and pictures.
 
 ## Setup
 

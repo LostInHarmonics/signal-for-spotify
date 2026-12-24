@@ -1,6 +1,6 @@
-import { h, put, num, button, select, toggle, note, row, date } from './ui.mjs'
+import { h, put, write, num, button, select, toggle, note, row, date } from './ui.mjs'
 import { sig } from './common.mjs'
-import { perHour } from '../ext/care.mjs'
+import { perHour, costWindow } from '../ext/care.mjs'
 import { onLab, all, words } from '../space/live.mjs'
 
 const lab = () => window.__lab, NAMES = { helper: 'Signal Audio', page: 'Spotify’s page, with Signal in it', graphics: 'Spotify’s graphics', app: 'Spotify’s player', other: 'Spotify’s other parts' }, ORDER = ['helper', 'page', 'graphics', 'app', 'other']
@@ -8,11 +8,15 @@ const span = ms => ms < 36e5 ? `${Math.max(1, Math.round(ms / 6e4))} min` : ms <
 /** What Signal costs, how careful it is, and the jobs it runs by itself. */
 export const SYSTEM_PANELS = [
   { id: 'cost', title: 'What it costs right now', w: 6, build: body => {
-    const L = lab(), table = h('div.sp-cost'), drain = words('Battery', '–'), fps = words('Screen', '–'), heap = words('Page memory', '–'), chip = words('Power', '–'), say = note(''), hist = []; let raf = 0, dead = false; put(body, h('div.dna-metrics', {}, chip.e, drain.e, fps.e, heap.e), table, say)
-    const show = d => { const l = ORDER.filter(k => d.parts[k]), sum = k => l.reduce((s, p) => s + (d.parts[p][k] ?? 0), 0); hist.push(sum('mw')); if (hist.length > 15) hist.shift(); const mw = hist.reduce((a, b) => a + b, 0) / hist.length, an = perHour(mw, d.full); chip.set(`${num(mw / 1000, 2)} W`); drain.set(an === null ? 'no battery' : `${num(an, 1)}% an hour`)
-      put(table, h('div.is-head', {}, ['', 'Processor', 'Graphics', 'Power', 'Memory'].map(x => h('span', {}, x))), l.map(k => { const p = d.parts[k]; return h('div', {}, h('b', {}, NAMES[k]), [`${num(p.cpu, 1)}%`, `${num(p.gpu, 1)}%`, p.mw >= 1000 ? `${num(p.mw / 1000, 1)} W` : `${num(p.mw, 0)} mW`, p.mb >= 1024 ? `${num(p.mb / 1024, 1)} GB` : `${num(p.mb, 0)} MB`].map(x => h('span', {}, x))) })); const t = 'Processor: 100% is one busy core. Power is what the processor uses, averaged over 30 seconds; screen, speakers and Wi-Fi come on top. Signal’s pages run inside Spotify’s page, so those two can’t be told apart.'; if (say.textContent !== t) say.textContent = t }
+    const L = lab(), table = h('div.sp-cost'), chip = words('Power, average', '–'), drain = words('Battery', '–'), all1 = words('Memory, all parts', '–'), fps = words('Screen', '–'), say = note(''), costs = costWindow(); let raf = 0, dead = false, scripts = null; put(body, h('div.dna-metrics', {}, chip.e, drain.e, all1.e, fps.e), table, say)
+    const power = mw => mw >= 1000 ? `${num(mw / 1000, 2)} W` : `${num(mw, 0)} mW`, room = mb => mb >= 1024 ? `${num(mb / 1024, 1)} GB` : `${num(mb, 0)} MB`, line = (name, p, cls = '') => h('div' + cls, {}, name, [`${num(p.cpu, 1)}%`, `${num(p.gpu, 1)}%`, power(p.mw), room(p.mb)].map(x => h('span', {}, x)))
+    const show = d => {
+      const { parts, total, readings } = costs.add(d.parts), an = perHour(total.mw, d.full), secs = readings * 2; chip.set(power(total.mw)); all1.set(room(total.mb)); drain.set(an === null ? 'no battery' : `${num(an, 1)}% an hour`)
+      put(table, h('div.is-head', {}, ['', 'Processor', 'Graphics', 'Power', 'Memory'].map(x => h('span', {}, x))), ORDER.filter(k => parts[k]).map(k => line(h('b', {}, NAMES[k], k === 'page' && scripts ? h('small', {}, `scripts hold ${room(scripts)} of its memory`) : null), parts[k])), line(h('b', {}, 'Together'), total, '.is-sum'))
+      write(say, `Every figure is an average of the last ${secs} seconds, except memory, which is what is in use now. Processor: 100% is one busy core. Power is what the processor uses for each part; the graphics chip, screen, speakers and Wi-Fi come on top. Signal’s pages run inside Spotify’s page, so those two can’t be told apart.`)
+    }
     // a second of counting every four, so that measuring doesn't cost much itself
-    const count = () => { if (dead) return; let n = 0, t0 = 0; const f = t => { if (dead) return; t0 ||= t; n++; if (t - t0 < 1000) raf = requestAnimationFrame(f); else { fps.set(`${num((n - 1) / (t - t0) * 1000, 0)} fps`); if (performance.memory) heap.set(`${num(performance.memory.usedJSHeapSize / 1048576, 0)} MB`) } }; raf = requestAnimationFrame(f) }, timer = setInterval(() => !document.hidden && count(), 4000); count()
+    const count = () => { if (dead) return; let n = 0, t0 = 0; const f = t => { if (dead) return; t0 ||= t; n++; if (t - t0 < 1000) raf = requestAnimationFrame(f); else { fps.set(`${num((n - 1) / (t - t0) * 1000, 0)} fps`); if (performance.memory) scripts = performance.memory.usedJSHeapSize / 1048576 } }; raf = requestAnimationFrame(f) }, timer = setInterval(() => !document.hidden && count(), 4000); count()
     if (!L?.watchCosts || L.helper && L.helper < 10) say.textContent = 'Needs a newer Signal Audio.'; else { say.textContent = 'Measuring…'; L.watchCosts(show) } return () => { dead = true; clearInterval(timer); cancelAnimationFrame(raf); L?.watchCosts?.(null) }
   } },
   { id: 'care', title: 'Battery care', w: 6, build: body => {

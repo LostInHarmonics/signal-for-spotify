@@ -1,11 +1,11 @@
 {
   "name": "signal-for-spotify",
-  "version": "2.3.0-beta.1",
+  "version": "2.3.0-beta.2",
   "private": true,
   "type": "module",
   "license": "SEE LICENSE IN LICENSE",
   "engines": { "node": ">=22" },
-  "description": "A music intelligence layer for Spotify on macOS, built on Spicetify.",
+  "description": "Audiophile tools and DJ decks inside Spotify on macOS, with a music library that explains itself. Built on Spicetify.",
   "scripts": {
     "test": "node --test --test-reporter=dot 'test/*.test.mjs'",
     "test:verbose": "node --test --test-reporter=spec 'test/*.test.mjs'",

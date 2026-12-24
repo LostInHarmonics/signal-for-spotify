@@ -2,7 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { stage } from './stage.mjs'
+import { stage, WIRED } from './stage.mjs'
 const out = path.resolve(process.argv[2] ?? 'docs/images'), only = process.argv[3]?.split(','), s = await stage({ scale: 1.5, port: 9500 + [...(process.argv[3] ?? '')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 90, 7) }); fs.mkdirSync(out, { recursive: true })
 let bad = 0; const keep = async n => { const e = await s.errors(); if (e) { bad++; console.log(n, 'page errors:', e.slice(0, 400)) } const f = path.join(out, n); await s.shot(f + '.png'); execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '84', f + '.png', '--out', f + '.jpg'], { stdio: 'ignore' }); fs.rmSync(f + '.png'); console.log(n) }
 const wide = { width: 1440, height: 900 }, sound = (t, o) => s.open('lab', o).then(() => s.run(`dispatchEvent(new CustomEvent('signal:lab',{detail:'${t}'})),1`))
@@ -25,7 +25,7 @@ const JOBS = {
   equalizer: [['dark'], async o => { await sound('eq', { ...o, ...wide }); await s.run(`__lab.set({enabled:true,bands:[{type:'lowshelf',freq:90,gain:5,q:.7,on:true},{type:'peak',freq:420,gain:-3,q:1.1,on:true},{type:'peak',freq:3200,gain:2.5,q:.9,on:true},{type:'highshelf',freq:10000,gain:-2,q:.7,on:true}],auto:true}),1`); await s.run(`dispatchEvent(new CustomEvent('signal:lab',{detail:'eq'})),1`); await s.nap(1500) }],
   effects: [['dark'], async o => { await sound('effects', { ...o, ...wide }); await s.nap(500); await s.run(`__lab.setStudio({on:true,stems:true,vocals:0,reverb:.42,decay:4.2,room:.75,tape:.2}),1`); await s.run(`dispatchEvent(new CustomEvent('signal:lab',{detail:'effects'})),1`); await s.nap(1500) }],
   dynamics: [['light'], async o => { await sound('dynamics', { ...o, ...wide }); await s.run(`__lab.setMaster({on:true,comp:{on:true,threshold:-22,ratio:3}}),1`); await s.run(`dispatchEvent(new CustomEvent('signal:lab',{detail:'dynamics'})),1`); await s.nap(1500) }],
-  'signal-path': [['light'], async o => { await sound('path', { ...o, width: 1440, height: 640 }); await s.nap(2500) }],
+  'signal-path': [['light'], async o => { await sound('path', { ...o, width: 1440, height: 640 }); await s.run(WIRED); await s.run(`__lab.set({enabled:true,bands:[{type:'lowshelf',freq:90,gain:5,q:.7,on:true},{type:'peak',freq:420,gain:-3,q:1.1,on:true},{type:'peak',freq:3200,gain:2.5,q:.9,on:true},{type:'highshelf',freq:10000,gain:-2,q:.7,on:true}],auto:true}),1`); await s.nap(2500) }],
   workspace: [['dark'], async o => { await s.open('space', { ...o, ...wide }); await s.nap(1500); await s.nap(3000) }]
 }
 try { for (const [name, [looks, go]] of Object.entries(JOBS)) for (const mode of looks) if (!only || only.includes(name)) { await go({ mode }); await keep(`${name}-${mode}`) } } catch (e) { bad++; console.log(e.stack) } finally { await s.close() }

@@ -29,3 +29,18 @@ export function createTasks({ list, load, save, ok, now = Date.now, later = setT
   }
   return { plan, status: () => list.map(t => ({ id: t.id, name: t.name, about: t.about, every: t.every, ...of(t), due: due(t), waits: due(t) <= now() ? why(t) : [], running: busy === t.id })), set(id, on) { put(id, { on }); tell(); plan() }, runNow(id) { const t = list.find(x => x.id === id); if (t && !busy) return run(t, true) }, stop() { dead = true; cancel(timer) } }
 }
+
+/** Power as it is shown: whole milliwatts, or tens of them from one watt on. */
+export const shownPower = mw => mw >= 1000 ? Math.round(mw / 10) * 10 : Math.round(mw)
+/**
+ * Averages every part over the same stretch of time, so the parts and their total describe the same moment. The total adds up what is shown.
+ * add(parts) takes one reading and returns { parts, total, readings }. A part that wasn't running counts as nothing; memory is always the newest, because it isn't spent over time.
+ */
+export function costWindow(size = 15) {
+  const kept = []
+  return { add(now) {
+    kept.push(now); if (kept.length > size) kept.shift(); const parts = {}
+    for (const k of new Set(kept.flatMap(Object.keys))) { const mean = f => kept.reduce((s, r) => s + (r[k]?.[f] ?? 0), 0) / kept.length; parts[k] = { cpu: mean('cpu'), gpu: mean('gpu'), mw: shownPower(mean('mw')), mb: now[k]?.mb ?? 0 } }
+    const sum = f => Object.values(parts).reduce((s, p) => s + p[f], 0); return { parts, total: { cpu: sum('cpu'), gpu: sum('gpu'), mw: sum('mw'), mb: sum('mb') }, readings: kept.length }
+  } }
+}

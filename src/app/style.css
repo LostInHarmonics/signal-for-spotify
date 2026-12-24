@@ -102,3 +102,4 @@
 .dna-seg{flex-wrap:wrap;max-width:100%}
 /* Canvases last, so everything around them stays one flat picture for the graphics chip */
 .dna-panel canvas{position:relative;z-index:1}.dna-corner{z-index:2}
+.sp-cost b small{display:block;color:var(--spice-subtext);font-weight:450}.sp-cost .is-sum{border-bottom:0;font-weight:650}.sp-cost .is-sum b{font-weight:650}

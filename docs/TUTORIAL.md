@@ -2,15 +2,15 @@
 
 A walk through everything in Signal, from the first minute to the last page. You don't need to read it in one go: each part stands on its own. If Signal isn't installed yet, start with [installing](INSTALL.md).
 
-**Parts:** [1 Finding your way](#1-finding-your-way) · [2 Your history](#2-bring-in-your-listening-history) · [3 Colors and text](#3-colors-and-text) · [4 In Spotify itself](#4-in-spotify-itself) · [5 You](#5-you) · [6 Music](#6-music) · [7 Sound](#7-sound) · [8 Mix](#8-mix) · [9 Setup](#9-setup) · [10 Battery](#10-battery) · [11 Tips](#11-tips) · [12 When something is wrong](#12-when-something-is-wrong)
+**Parts:** [1 Finding your way](#1-finding-your-way) · [2 Your history](#2-bring-in-your-listening-history) · [3 Colors and text](#3-colors-and-text) · [4 In Spotify itself](#4-in-spotify-itself) · [5 Sound](#5-sound) · [6 Mix](#6-mix) · [7 Music](#7-music) · [8 You](#8-you) · [9 Setup](#9-setup) · [10 Battery](#10-battery) · [11 Tips](#11-tips) · [12 When something is wrong](#12-when-something-is-wrong)
 
 ---
 
 ## 1. Finding your way
 
-**The button.** Above your library is a waveform button called **Signal**. It opens Signal's pages and remembers the last one you used.
+**The button.** Above your library is a waveform button called **Signal**. It opens Signal's pages: the first time the sound that is playing, later the page you used last.
 
-**The sidebar.** All pages are listed on the left in five groups: *You*, *Music*, *Sound*, *Mix* and *Setup*. In a narrow window it shrinks to icons; the small button at its foot does the same by hand.
+**The sidebar.** All pages are listed on the left in five groups: *Sound*, *Mix*, *Music*, *You* and *Setup*. In a narrow window it shrinks to icons; the small button at its foot does the same by hand.
 
 **Cmd + J** finds everything: Signal's pages, songs, artists, playlists, and commands such as *Open queue*. Type a few letters and press Return.
 
@@ -91,73 +91,27 @@ Spotify usually sends the time of each line only, so the words inside a line are
 
 **Artwork.** Cmd + J, *Artwork mode*: the cover, a turning record or the lyrics on the whole screen. *Artwork in its own window* keeps it beside your work.
 
-## 5. You
-
-### Overview
-
-1. Choose a period at the top: today, a year, everything, or **Choose dates…**
-2. Choose a second one next to it to compare. Changes appear beside each number.
-3. **When you listen** is a heatmap. Click a year, month, week or day to go closer, down to five-minute steps; **Zoom out** goes back.
-4. The panels below hold 28 statistics. Good ones to start with: **Effective genres** (how many genres you would have if you played all equally), **Repeat plays**, and **Obscurity**.
-5. **Export…** saves the page as a web page, CSV or JSON.
-
-*Shared between artists* and *Split equally* decide how a song with several artists, or an artist in several genres, is counted. **How much the method matters** shows the difference.
-
-### Habits
-
-**What belongs to when** lists artists, songs or genres you play clearly more at one time of day, on weekends, or in one season. **Songs you leave early** and **How long songs take to stick** say what they do. In **How your taste moved away**, pick two dates to see what came and went. **Parts you play again** fills up as you use Spotify.
-
-### Memory
-
-1. Pick a month or day at the top, or press **Surprise me**. **This day, other years** steps back a year at a time.
-2. **Your eras** are periods in which your mix of music stayed similar. They are found by calculation. Click one, then **Rename or add a note**, or **Add a picture**.
-3. **Play it again** rebuilds that time as a queue: the plays in their order, the most played, or a mix. **Save as playlist** keeps it.
-
-## 6. Music
-
-### Discover
-
-**Ask your library** in plain words, for example:
-
-- *20 sad slow songs I play at night*
-- *most played dubstep from 2015 to 2018*
-- *songs like my favorites I haven't heard in a year*
-- *instrumental songs under 100 bpm*
-
-Below the box you see how it understood you. The panels under it are ready-made lists: **Likely to come back**, **Forgotten favorites**, **Deep cuts**, artists with few listeners in **The road less traveled**, and more. Every list can be played, queued or saved.
-
-**Musical compatibility** compares you with a friend: both press **Save my file to share**, swap files, and choose the other's. Nothing is uploaded.
-
-### Songs
-
-1. Press **Start** once. Signal reads Spotify's analysis of your 1,000 most played songs in about three minutes.
-2. **Songs that sound like it** finds matches for the playing song by timbre, rhythm, harmony and dynamics. To match only one part, switch on **Also read each song's sections** first.
-3. **Rankings** orders songs, artists or albums by dynamic range, loudness and more. **Same song, different master** compares releases. It can't tell you which is better.
-4. **Parts of this song** shows its sections. Click one to jump there.
-5. **Samples and origins** asks MusicBrainz when you press **Look it up**.
-6. **Recognize instruments** listens while music plays. It is a hint, not a fact.
-
-### Genres and Genre map
-
-You need the genre data first ([how](INSTALL.md#5-the-genre-map-optional)), and one scan: open **Genre map**, choose **My listening**, and start it. It takes up to half an hour.
-
-On the map, up is electric, down is organic, left is dense, right is bouncy. Click a genre to hear it; its card opens the playlist. **Glow** chooses what lights up: minutes, how many of its artists you know, plays, and more. *Unexplored* shows only what is new to you.
-
-**Genres** has the same as a table, the levels from Bronze to Completionist, a **Genre pathfinder** between any two, a **Musical black hole** that drifts ever further away, and a **Genre roulette**.
-
-### Connections
-
-Choose a view at the top. *Constellation* links artists that share genres or listeners. Click a dot for its place in the network, then **Path from here** and click another to see how they connect; **Queue these songs** plays the way there. *Terrain* shows your minutes as mountains, *River* how genres came and went, *Timeline* each artist's months. *Places* puts artists on a map and asks MusicBrainz first.
-
-## 7. Sound
+## 5. Sound
 
 These pages use Signal Audio, the waveform icon in your menu bar. If macOS asks whether it may capture audio, they need a yes. Each page has an **On** switch; off means the sound isn't touched. **Hear the original** lets you compare at the same loudness.
 
 **Protect your ears:** Signal turns the sound down before it raises anything, and a limiter catches peaks. Still, change one thing at a time.
 
+**A good first evening for an audiophile**
+
+1. Play an album you know well and open **Signal path**. It says what happens to the sound before it reaches you.
+2. In Spotify, set the volume to full and switch normalization, equalizer and crossfade off. **Untouched playback** should now say *bit-exact*. Turn the volume down on your Mac or amplifier first.
+3. Switch on **Match the output to the music's sample rate**.
+4. Open **Equalizer**, find your headphones, and use **Hear the original** to judge the correction at equal loudness.
+5. Open **Live** and compare a loud modern master with an old one: watch *This track*, *True peak* and *Crest factor*.
+
 ### Live
 
 The spectrum shows which notes are loud, low on the left. **Freeze** holds it; **Compare with now** keeps a line to compare with. The spectrogram is the same over time. **Loudness** is in LUFS: streaming services aim for about −14, modern loud masters reach −7. **True peak** above −1 can distort on some gear. **Dynamics** below the dashed line usually means heavy limiting.
+
+### Signal path
+
+Every step from the stream to your ears, what it does and how long it takes. **Untouched playback** says whether Spotify's output is bit-exact; for that, set Spotify's volume to full and switch off its normalization, equalizer and crossfade. **Match the output to the music's sample rate** avoids a conversion. **Measure** tests distortion silently. **Every part of Signal Audio** shows what works, and **Copy report** copies it for a bug report.
 
 ### Equalizer
 
@@ -177,11 +131,7 @@ The spectrum shows which notes are loud, low on the left. **Freeze** holds it; *
 
 Start with **Night listening** (quiet parts up, loud parts down), **Even out** or **Tame harshness**. The **Compressor** makes loud and quiet parts more alike: lower **Threshold** for more. The **Limiter** sets a ceiling nothing passes. **Channels** delays or lowers one side, for a speaker that is closer; **Listen in mono** shows what a single speaker would lose.
 
-### Signal path
-
-Every step from the stream to your ears, what it does and how long it takes. **Untouched playback** says whether Spotify's output is bit-exact; for that, set Spotify's volume to full and switch off its normalization, equalizer and crossfade. **Match the output to the music's sample rate** avoids a conversion. **Measure** tests distortion silently. **Every part of Signal Audio** shows what works, and **Copy report** copies it for a bug report.
-
-## 8. Mix
+## 6. Mix
 
 ### Decks
 
@@ -218,11 +168,69 @@ Choose a source and an energy curve, then **Make the set**. The percentage befor
 
 Your own page. **Add a panel…** from the list, arrange them, and **Save as…** to keep it. The three buttons at the top right of Spotify, *Listen*, *Studio* and *Mix*, each open a workspace of their own; which one, you choose at the top of the page. [Plugins](PLUGINS.md) add more panels.
 
+## 7. Music
+
+### Discover
+
+**Ask your library** in plain words, for example:
+
+- *20 sad slow songs I play at night*
+- *most played dubstep from 2015 to 2018*
+- *songs like my favorites I haven't heard in a year*
+- *instrumental songs under 100 bpm*
+
+Below the box you see how it understood you. The panels under it are ready-made lists: **Likely to come back**, **Forgotten favorites**, **Deep cuts**, artists with few listeners in **The road less traveled**, and more. Every list can be played, queued or saved.
+
+**Musical compatibility** compares you with a friend: both press **Save my file to share**, swap files, and choose the other's. Nothing is uploaded.
+
+### Songs
+
+1. Press **Start** once. Signal reads Spotify's analysis of your 1,000 most played songs in about three minutes.
+2. **Songs that sound like it** finds matches for the playing song by timbre, rhythm, harmony and dynamics. To match only one part, switch on **Also read each song's sections** first.
+3. **Rankings** orders songs, artists or albums by dynamic range, loudness and more. **Same song, different master** compares releases. It can't tell you which is better.
+4. **Parts of this song** shows its sections. Click one to jump there.
+5. **Samples and origins** asks MusicBrainz when you press **Look it up**.
+6. **Recognize instruments** listens while music plays. It is a hint, not a fact.
+
+### Genres and Genre map
+
+You need the genre data first ([how](INSTALL.md#5-the-genre-map-optional)), and one scan: open **Genre map**, choose **My listening**, and start it. It takes up to half an hour.
+
+On the map, up is electric, down is organic, left is dense, right is bouncy. Click a genre to hear it; its card opens the playlist. **Glow** chooses what lights up: minutes, how many of its artists you know, plays, and more. *Unexplored* shows only what is new to you.
+
+**Genres** has the same as a table, the levels from Bronze to Completionist, a **Genre pathfinder** between any two, a **Musical black hole** that drifts ever further away, and a **Genre roulette**.
+
+### Connections
+
+Choose a view at the top. *Constellation* links artists that share genres or listeners. Click a dot for its place in the network, then **Path from here** and click another to see how they connect; **Queue these songs** plays the way there. *Terrain* shows your minutes as mountains, *River* how genres came and went, *Timeline* each artist's months. *Places* puts artists on a map and asks MusicBrainz first.
+
+## 8. You
+
+### Overview
+
+1. Choose a period at the top: today, a year, everything, or **Choose dates…**
+2. Choose a second one next to it to compare. Changes appear beside each number.
+3. **When you listen** is a heatmap. Click a year, month, week or day to go closer, down to five-minute steps; **Zoom out** goes back.
+4. The panels below hold 28 statistics. Good ones to start with: **Effective genres** (how many genres you would have if you played all equally), **Repeat plays**, and **Obscurity**.
+5. **Export…** saves the page as a web page, CSV or JSON.
+
+*Shared between artists* and *Split equally* decide how a song with several artists, or an artist in several genres, is counted. **How much the method matters** shows the difference.
+
+### Habits
+
+**What belongs to when** lists artists, songs or genres you play clearly more at one time of day, on weekends, or in one season. **Songs you leave early** and **How long songs take to stick** say what they do. In **How your taste moved away**, pick two dates to see what came and went. **Parts you play again** fills up as you use Spotify.
+
+### Memory
+
+1. Pick a month or day at the top, or press **Surprise me**. **This day, other years** steps back a year at a time.
+2. **Your eras** are periods in which your mix of music stayed similar. They are found by calculation. Click one, then **Rename or add a note**, or **Add a picture**.
+3. **Play it again** rebuilds that time as a queue: the plays in their order, the most played, or a mix. **Save as playlist** keeps it.
+
 ## 9. Setup
 
 **Library check.** Press **Read my library**. It only reads. You then see duplicates, liked songs you never play, songs you play but never liked, songs that disappeared from Spotify with **Find a replacement**, and playlists that overlap. Anything that changes your account shows the list and asks first, and **Undo** is under **Changes made from here**.
 
-**System.** **What it costs right now** shows power, processor and memory for each part. **Background jobs** are small chores that wait for a quiet moment; switch off what you don't want. **Player in the menu bar** gives you play, next, like and the cover without opening Spotify. **Show what I play on Discord** needs a free application ID ([how](CONFIGURATION.md#showing-what-you-play-on-discord-optional)).
+**System.** **What it costs right now** shows power, processor and memory for each part, averaged over the same 30 seconds, and what they add up to. **Background jobs** are small chores that wait for a quiet moment; switch off what you don't want. **Player in the menu bar** gives you play, next, like and the cover without opening Spotify. **Show what I play on Discord** needs a free application ID ([how](CONFIGURATION.md#showing-what-you-play-on-discord-optional)).
 
 **Keys.** Under **Customize > Keys** you can change every shortcut. The full list is in the [feature overview](FEATURES.md#keys).
 

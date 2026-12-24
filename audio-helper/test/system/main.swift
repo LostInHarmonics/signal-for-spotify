@@ -2,6 +2,7 @@ import Foundation
 import Darwin
 var bad = 0; func check(_ n: String, _ ok: Bool, _ note: String = "") { if !ok { bad += 1 }; print(ok ? "PASS" : "FAIL", n, note) }
 // ---- what things cost
+check("the graphics process is known by what it was started with", Vitals.startedForGraphics(ArraySlice("Spotify Helper\0--type=gpu-process\0--x".utf8)) && !Vitals.startedForGraphics(ArraySlice("Spotify Helper\0--type=utility\0--was=--type=gpu-process".utf8)) && Vitals.part("/Applications/Spotify.app/Contents/Frameworks/Spotify Helper.app/Contents/MacOS/Spotify Helper", own: false, gpu: true) == "graphics" && Vitals.part("/Applications/Spotify.app/Contents/Frameworks/Spotify Helper.app/Contents/MacOS/Spotify Helper", own: false) == "other")
 check("processes are told apart", Vitals.part("/Applications/Spotify.app/Contents/Frameworks/Spotify Helper (Renderer).app/Contents/MacOS/Spotify Helper (Renderer)", own: false) == "page" && Vitals.part("/Applications/Spotify.app/Contents/MacOS/Spotify", own: false) == "app" && Vitals.part("/x/y", own: true) == "helper" && Vitals.part("/Applications/Safari.app/Contents/MacOS/Safari", own: false) == nil)
 // A virtual Mac has no energy counters, and its processor time is counted in another unit, so the numbers themselves are only checked on a real one
 var virtual: Int32 = 0, wide = MemoryLayout<Int32>.size; sysctlbyname("kern.hv_vmm_present", &virtual, &wide, nil, 0)

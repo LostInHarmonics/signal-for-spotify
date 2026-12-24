@@ -82,14 +82,14 @@ Quit Spotify and open it again.
 
 ## 4. Set it up
 
+**Your sound.** Open **Equalizer**. Under **For your headphones**, search for yours and choose the closest result. Leave **Automatic preamp** on, so nothing gets louder than before. **Signal path** shows whether anything else changes the sound.
+
 **Your listening history (5 to 15 minutes, runs by itself).**
 With stats.fm: open **Signal > Listening data** and press **Get new plays**. It continues where it stopped if you close Spotify, and adds new plays once a day.
 Without stats.fm: ask Spotify for your "Extended streaming history" on your account's privacy page. It arrives by email after some days. Drop the files on **Listening data**.
 Without either, Signal counts from today.
 
 **Your colors.** Open **Customize** at the bottom of Signal's sidebar. Choose a scheme, light, dark or black, and glass or solid panels. Under **Text in Signal's pages** you can make the text larger.
-
-**Your sound.** Open **Equalizer**. Under **For your headphones**, search for yours and choose the closest result. Leave **Automatic preamp** on, so nothing gets louder than before.
 
 **Songs that sound alike.** Open **Songs** and press **Start**. It reads Spotify's analysis of your 1,000 most played songs in about 3 minutes.
 
