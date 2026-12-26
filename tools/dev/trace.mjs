@@ -1,0 +1,10 @@
+// node tools/dev/trace.mjs [seconds] : what makes the page recalculate styles, lay out, paint and produce frames. Only watches.
+const secs = +process.argv[2] || 3, t = (await (await fetch('http://127.0.0.1:9229/json')).json()).find(x => x.type === 'page' && /xpui/.test(x.url)), ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => { ws.onopen = r })
+let id = 0; const wait = new Map(), ev = []; let done; const finished = new Promise(r => { done = r })
+ws.onmessage = e => { const d = JSON.parse(e.data); if (d.method === 'Tracing.dataCollected') ev.push(...d.params.value); else if (d.method === 'Tracing.tracingComplete') done(); else { wait.get(d.id)?.(d); wait.delete(d.id) } }; const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })) })
+const s = await send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'disabled-by-default-devtools.timeline.stack', 'disabled-by-default-devtools.timeline.invalidationTracking', 'blink.user_timing'] } }); if (s.error) { console.log(s.error.message); process.exit(1) }
+await new Promise(r => setTimeout(r, secs * 1000)); await send('Tracing.end'); await finished
+const n = {}, ms = {}, why = {}; for (const e of ev) { n[e.name] = (n[e.name] ?? 0) + 1; if (e.dur) ms[e.name] = (ms[e.name] ?? 0) + e.dur / 1000
+  const d = e.args?.data; if (/InvalidationTracking|ScheduleStyleRecalculation/.test(e.name)) { const top = d?.stackTrace?.[0], k = `${e.name} ${d?.reason ?? d?.extraData ?? ''} ${d?.nodeName ?? ''} ${top ? top.functionName + ' ' + top.url.split('/').pop() + ':' + top.lineNumber : ''}`.slice(0, 190); why[k] = (why[k] ?? 0) + 1 } }
+console.log('per second:', Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 22).map(([k, v]) => `${k} ${(v / secs).toFixed(0)}${ms[k] ? ` (${(ms[k] / secs).toFixed(1)} ms)` : ''}`).join(', '))
+for (const [k, v] of Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 14)) console.log((v / secs).toFixed(1).padStart(7) + '/s  ' + k); ws.close()

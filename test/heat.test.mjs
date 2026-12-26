@@ -1,0 +1,15 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { heat, step, reach } from '../src/core/heat.mjs'
+import { EventTable } from '../src/core/events.mjs'
+import { LocalClock, DAY } from '../src/core/time.mjs'
+import { rng } from '../src/core/rng.mjs'
+const M = 6e4, near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) <= e, `${a} vs ${b}`), at = (y, m, d, h, min) => Date.UTC(y, m - 1, d, h, min), make = (rows, off = 0) => { const table = EventTable.from(rows.map(([end, min]) => ({ end, ms: min === null ? null : min * M, tr: 0, src: 1 }))); return { table, clock: new LocalClock(table.end[0], table.end[table.n - 1], () => off * M) } }, cell = (h, r, c) => h.minutes[r * h.cols.length + c]
+test('heat: a play is spread over the hours it really covered', () => { const x = make([[at(2024, 3, 6, 15, 10), 30]]), h = heat(x, 'week', '2024-03-06'); assert.equal(h.rows.length, 7); assert.equal(h.cols.length, 24); near(cell(h, 2, 14), 20); near(cell(h, 2, 15), 10); near(h.total, 30); assert.equal(h.plays[2 * 24 + 15], 1); const d = heat(x, 'day', '2024-03-06'); near(cell(d, 14, 8), 5); near(cell(d, 15, 1), 5); near(cell(d, 15, 2), 0) })
+test('heat: midnight, months and years are crossed correctly', () => { const x = make([[at(2024, 1, 1, 0, 20), 60]]); const y = heat(x, 'year', '2023-05-01'); near(cell(y, 11, 30), 40); near(cell(heat(x, 'year', '2024-01-01'), 0, 0), 20); const m = heat(x, 'month', '2023-12-31'); near(cell(m, 30, 23), 40); near(m.total, 40); near(cell(heat(x, 'day', '2024-01-01'), 0, 3), 5) })
+test('heat: every scale adds up to the same minutes', () => {
+  const r = rng(4), rows = []; let t = at(2021, 1, 3, 8, 0); for (let i = 0; i < 9000; i++) { t += (3 + r() * 400) * M; rows.push([t, 1 + r() * 3]) } const x = make(rows, -420), all = x.table.ms.reduce((s, v) => s + v / M, 0); near(heat(x, 'habit').total, all, 0.5); const ys = heat(x, 'years'); near(ys.total, all, 0.5); let sum = 0; for (const { open } of ys.rows) sum += heat(x, 'year', open[1]).total; near(sum, all, 0.5)
+  const y = heat(x, 'year', '2022-06-01'); let months = 0; for (const { open } of y.rows) months += heat(x, 'month', open[1]).total; near(months, y.total, 0.5); const m = heat(x, 'month', '2022-02-10'); let days = 0; for (const { open } of m.rows) days += heat(x, 'day', open[1]).total; near(days, m.total, 0.1); assert.ok(Math.max(...heat(x, 'week', '2022-02-10').minutes) <= 60.01)
+})
+test('heat: what can’t exist or isn’t covered is blank, and unknown lengths are counted apart', () => { const x = make([[at(2024, 2, 10, 12, 0), 5], [at(2024, 2, 20, 12, 0), null]]), y = heat(x, 'year', '2024-02-10'); assert.ok(y.blank.includes(1 * 31 + 30) && y.blank.includes(0) && !y.blank.includes(1 * 31 + 14)); assert.equal(y.unknown, 1); near(y.total, 5) })
+test('heat: moving and reach', () => { assert.equal(step('month', '2024-01-31', 1), '2024-02-01'); assert.equal(step('week', '2024-01-01', -1), '2023-12-25'); assert.equal(step('year', '2024-06-01', -1), '2023-01-01'); const [a, b] = reach('month', '2024-02-10'); assert.equal(b - a, 29); assert.equal(reach('week', '2024-03-06')[0] * DAY, at(2024, 3, 4, 0, 0)) })
