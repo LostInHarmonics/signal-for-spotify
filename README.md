@@ -1,6 +1,6 @@
 # Signal for Spotify
 
-Signal is a [Spicetify](https://spicetify.app) mod for the Spotify desktop app on macOS. It puts an equalizer and level meters behind Spotify's sound, lets you mix songs on two decks, and turns your listening history into pages you can look through.
+Signal is a [Spicetify](https://spicetify.app) mod for the Spotify desktop app on macOS. Most of it is about sound: an equalizer with meters, and two decks for mixing. It also keeps statistics on what you listen to.
 
 ![The Live page while a song plays: spectrum, spectrogram, stereo picture, loudness and dynamics](docs/images/live.jpg)
 
