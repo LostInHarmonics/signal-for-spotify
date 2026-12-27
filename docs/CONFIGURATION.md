@@ -4,7 +4,7 @@ Nearly all settings are on Signal's pages in Spotify.
 
 | Where | What | Default |
 |---|---|---|
-| **Customize**, at the bottom of the sidebar | Color scheme; light, dark or black; glass or solid panels; whether color fills the background; text size in Signal's pages; spacing; one button or several for Signal; library rows; hidden parts of Spotify; keys; plugins | Sunset, light |
+| **Customize**, at the bottom of the sidebar | Color scheme; light, dark or black; whether color fills the background; text size in Signal's pages; spacing; one button or several for Signal; library rows; hidden parts of Spotify; keys; plugins | Sunset, dark |
 | **Lyrics page** | Follow words or lines, text size, timing for each song | Words |
 | **Equalizer** | Bands, 31 bands, presets, automatic preamp, headphone and room corrections, crossfeed, a profile for each device | Off |
 | **Effects** | Speed, pitch, reverb, stems, tape, stereo, what is remembered per song and artist | Off |
@@ -42,7 +42,7 @@ Make a file called `schemes.local.js` in the folder `spotify-signal`. Git ignore
       group: 'Mine',                 // schemes with the same group are listed together
       coat: '#3f6f9c',               // the main color: backgrounds
       eyes: '#e08a2f',               // the accent: buttons and highlights
-      stripes: ['#14304d', '#3f6f9c', '#f2b35e'],   // the waveform, and the light behind the panels
+      stripes: ['#14304d', '#3f6f9c', '#f2b35e'],   // the waveform
     },
   },
 })

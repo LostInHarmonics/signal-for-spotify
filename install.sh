@@ -9,10 +9,10 @@ usage: ./install.sh [options]
   --stats-name NAME     your public stats.fm name, for listening statistics
   --every-noise FOLDER  also build the Every Noise tab from two saved pages (docs/INSTALL.md)
   --no-audio            leave out Signal Audio (no live graphs, EQ, crossfeed, pitch, slower playback or DJ mixer)
-  --scheme NAME         base color scheme: SunsetLight (default), Sunset or Signal
+  --scheme NAME         base color scheme: Sunset (dark, default), SunsetLight or Signal
 U
 }
-CHECK=; AUDIO=1; NAME=; NOISE=; SCHEME=SunsetLight
+CHECK=; AUDIO=1; NAME=; NOISE=; SCHEME=Sunset
 while [ $# -gt 0 ]; do case "$1" in
   --check) CHECK=1 ;; --undo) [ -d "$UNDO" ] || { echo "There is nothing to undo."; exit 0; }; undo && echo "Everything is back to how it was before that installation." && exit 0 || exit 1 ;; --no-audio) AUDIO= ;;
   --stats-name) NAME="${2:?--stats-name needs a name}"; shift ;; --every-noise) NOISE="${2:?--every-noise needs a folder}"; NOISE="${NOISE:A}"; shift ;; --scheme) SCHEME="${2:?--scheme needs a name}"; shift ;;

@@ -48,7 +48,7 @@
   const seek = ms => P.PlayerAPI.seekTo(Math.round(Math.min(Math.max(ms, 0), Math.max(duration() - 500, 0))))
 
   // ---------- signal path
-  const LEVEL = { 1: ['LOW', '24 kbps'], 2: ['NORMAL', '96 kbps'], 3: ['HIGH', '160 kbps'], 4: ['VERY HIGH', '320 kbps'], 5: ['LOSSLESS', '16-bit FLAC'], 6: ['LOSSLESS', '24-bit FLAC'] }
+  const LEVEL = { 1: ['Low', '24 kbps'], 2: ['Normal', '96 kbps'], 3: ['High', '160 kbps'], 4: ['Very high', '320 kbps'], 5: ['Lossless', '16-bit FLAC'], 6: ['Lossless', '24-bit FLAC'] }
   const SET = P.SettingsAPI, EQ = P.EqualizerAPI
   const STAGES = [
     { id: 'norm', name: 'Volume normalization', why: 'Changes each track’s level. Turning it off can make loud tracks louder.', s: SET?.quality?.normalizeVolume },
@@ -77,9 +77,9 @@
   function sourceText(short) {
     const q = state().playbackQuality ?? {}
     if (state().item?.uri?.startsWith('spotify:local')) return short ? 'LOCAL' : 'Local file'
-    const [name, detail] = LEVEL[q.bitrateLevel] ?? ['—', '']
+    const [name, detail] = LEVEL[q.bitrateLevel] ?? ['–', '']
     const live = q.playingBitDepth && q.playingSampleRateHz ? `${q.playingBitDepth}/${+(q.playingSampleRateHz / 1000).toFixed(1)}` : ''
-    if (short) return q.bitrateLevel >= 5 ? (live || (q.bitrateLevel === 6 ? 'FLAC 24' : 'FLAC 16')) : detail.replace(' kbps', 'k') || '—'
+    if (short) return q.bitrateLevel >= 5 ? (live || (q.bitrateLevel === 6 ? 'FLAC 24' : 'FLAC 16')) : detail.replace(' kbps', 'k') || '–'
     return live ? `${name} · ${q.playingBitDepth}-bit / ${q.playingSampleRateHz / 1000} kHz` : detail ? `${name} · ${detail}` : 'Unknown'
   }
   async function cleanPath() {
@@ -110,7 +110,7 @@
     const at = p => mid[Math.min(mid.length - 1, Math.floor(p * mid.length))]
     const slim = new Float32Array(segs.length * 3); segs.forEach((s, i) => slim.set([s.start, s.duration, s.loudness_max], i * 3))     // the full answer is hundreds of KB a song
     const f = { segs: slim, total, tempo, loudness, ts, range: mid.length ? at(.95) - at(.1) : null,
-      key: key >= 0 ? `${KEYS[key]} ${mode ? 'major' : 'minor'}` : '—', camelot: key >= 0 ? `${((mode ? key : (key + 3) % 12) * 7 + 7) % 12 + 1}${mode ? 'B' : 'A'}` : '' }
+      key: key >= 0 ? `${KEYS[key]} ${mode ? 'major' : 'minor'}` : '–', camelot: key >= 0 ? `${((mode ? key : (key + 3) % 12) * 7 + 7) % 12 + 1}${mode ? 'B' : 'A'}` : '' }
     cache.set(uri, f); if (cache.size > 40) cache.delete(cache.keys().next().value)
     return f
   }
@@ -196,25 +196,25 @@
   .sig-on [data-testid="context-item-info-quality"]{display:none}
   .sig-focus .Root__nav-bar,.sig-focus .Root__right-sidebar{display:none!important}
   .sig-focus .Root__main-view{grid-column:1/-1!important}
-  #sig-chip{display:flex;align-items:center;gap:7px;min-height:26px;padding:0 9px;margin-right:6px;background:none;border:1px solid rgba(var(--spice-rgb-text),.2);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font:500 12px ui-monospace,"SF Mono",Menlo,monospace;white-space:nowrap;cursor:pointer}
+  #sig-chip{display:flex;align-items:center;gap:7px;min-height:26px;padding:0 9px;margin-right:6px;background:none;border:1px solid rgba(var(--spice-rgb-text),.2);border-radius:var(--sig-r-s,4px);color:var(--spice-text);font:500 13px var(--sig-mono,sans-serif);white-space:nowrap;cursor:pointer}
   #sig-chip:hover,#sig-chip[aria-expanded=true]{border-color:var(--spice-button)}
   #sig-chip i{width:6px;height:6px;background:var(--spice-button)} #sig-chip.alt i{background:var(--spice-warn,#ffb24a)}
-  #sig-panel,#sig-palette{position:fixed;z-index:9000;background:var(--spice-main-elevated,#10141a);border:1px solid rgba(var(--spice-rgb-text),.2);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font-size:14px;line-height:1.4;box-shadow:var(--sig-shadow)}
+  #sig-panel,#sig-palette{position:fixed;z-index:9000;background:var(--spice-main-elevated,#10141a);border:1px solid rgba(var(--spice-rgb-text),.2);border-radius:var(--sig-r-s,4px);color:var(--spice-text);font-size:14px;line-height:1.4;box-shadow:var(--sig-shadow)}
   #sig-panel{right:12px;bottom:104px;width:340px;max-width:calc(100vw - 24px);max-height:calc(100vh - 190px);overflow:auto}
   #sig-panel section{padding:14px 16px;border-top:1px solid rgba(var(--spice-rgb-text),.09)} #sig-panel section:first-child{border:0}
   #sig-panel h3{margin:0 0 8px;font-size:14px;font-weight:600}
   .sig-row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:26px} .sig-row>span:first-child{color:var(--spice-subtext)}
-  .sig-row b{font:500 13px ui-monospace,"SF Mono",Menlo,monospace;text-align:right}
+  .sig-row b{font:500 13px var(--sig-mono,sans-serif);text-align:right}
   .sig-notes{margin:8px 0 0;padding:0;list-style:none;color:var(--spice-warn,#ffb24a);font-size:13px} .sig-notes li{padding:2px 0} .sig-ok{color:var(--spice-button);font-size:13px;margin:8px 0 0}
-  .sig-btn{background:none;border:1px solid rgba(var(--spice-rgb-text),.25);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font-size:13px;padding:5px 10px;cursor:pointer} .sig-btn:hover{border-color:var(--spice-button)} .sig-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .sig-sw{width:30px;height:16px;padding:2px;border:0;border-radius:var(--sig-r-s,8px);background:var(--spice-misc);cursor:pointer;flex:none} .sig-sw::after{content:"";display:block;width:12px;height:12px;background:var(--spice-text);transition:transform .12s} .sig-sw[aria-checked=true]{background:var(--spice-warn,#ffb24a)} .sig-sw[aria-checked=true]::after{transform:translateX(14px);background:var(--spice-main)}
+  .sig-btn{background:none;border:1px solid rgba(var(--spice-rgb-text),.25);border-radius:var(--sig-r-s,4px);color:var(--spice-text);font-size:13px;padding:5px 10px;cursor:pointer} .sig-btn:hover{border-color:var(--spice-button)} .sig-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .sig-sw{width:30px;height:16px;padding:2px;border:0;border-radius:var(--sig-r-s,4px);background:var(--spice-misc);cursor:pointer;flex:none} .sig-sw::after{content:"";display:block;width:12px;height:12px;background:var(--spice-text);transition:transform .12s} .sig-sw[aria-checked=true]{background:var(--spice-warn,#ffb24a)} .sig-sw[aria-checked=true]::after{transform:translateX(14px);background:var(--spice-main)}
   #sig-chip:focus-visible,.sig-btn:focus-visible,.sig-sw:focus-visible{outline:2px solid var(--spice-button);outline-offset:2px}
   #sig-palette{left:50%;top:14vh;width:560px;max-width:calc(100vw - 40px);transform:translateX(-50%)}
   #sig-palette input{width:100%;box-sizing:border-box;min-height:48px;padding:0 16px;background:none;border:0;border-bottom:1px solid rgba(var(--spice-rgb-text),.12);outline:0;color:var(--spice-text);font-size:16px}
   #sig-palette ul{margin:0;padding:6px;list-style:none;max-height:46vh;overflow:auto} #sig-palette li{display:flex;justify-content:space-between;gap:16px;padding:8px 10px;cursor:pointer}
   #sig-palette li span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} #sig-palette li span:last-child{color:var(--spice-subtext);font-size:13px;flex:none}
-  #sig-palette li[aria-selected=true]{background:var(--spice-highlight-elevated,#1b232c);box-shadow:inset 2px 0 var(--spice-button)}
-  #sig-toast{position:fixed;inset:auto auto 112px 50%;margin:0;transform:translateX(-50%);z-index:9100;padding:8px 14px;background:var(--spice-main-elevated,#10141a);border:1px solid var(--spice-button);border-radius:var(--sig-r-s,8px);color:var(--spice-text);font-size:14px;pointer-events:none}
+  #sig-palette li[aria-selected=true]{background:var(--spice-highlight-elevated,#1b232c);}
+  #sig-toast{position:fixed;inset:auto auto 112px 50%;margin:0;transform:translateX(-50%);z-index:9100;padding:8px 14px;background:var(--spice-main-elevated,#10141a);border:1px solid var(--spice-button);border-radius:var(--sig-r-s,4px);color:var(--spice-text);font-size:14px;pointer-events:none}
   @media (prefers-reduced-motion:reduce){.sig-sw::after{transition:none}}` })
   document.head.append(style); document.body.classList.add('sig-on')
 
@@ -250,10 +250,10 @@
     panel.replaceChildren(
       h('section', {}, h('h3', {}, 'What Spotify does to the sound'), row('Source', sourceText()),
         STAGES.map(x => { const on = !!path.stages[x.id], b = h('button', { className: 'sig-sw', type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': x.name, title: x.why, onclick: async () => { await quiet(() => x.s.setValue(!on)); await refresh() } }); b.dataset.k = x.id; const r = row(x.id === 'eq' && on && path.flat ? 'Equalizer (flat)' : x.name, b); r.title = x.why; return r }),
-        row('Volume', path.volume == null ? '—' : `${Math.round(path.volume * 100)}%`), row('Output', path.device?.name ?? '—'),
+        row('Volume', path.volume == null ? '–' : `${Math.round(path.volume * 100)}%`), row('Output', path.device?.name ?? '–'),
         notes.length ? h('ul', { className: 'sig-notes' }, notes.map(n => h('li', {}, n))) : h('p', { className: 'sig-ok' }, 'Spotify leaves the sound as it is'),
         h('div', { className: 'sig-btns' }, STAGES.some(x => path.stages[x.id]) && btn('clean', 'Switch all off', cleanPath), store.get('before-clean') && btn('restore', 'Restore', restorePath), window.__space && btn('path', 'Whole signal path', () => { togglePanel(false); window.__space.open('lab', 'path') }))),
-      h('section', {}, h('h3', {}, 'Track'), facts ? [row('Tempo', `${facts.tempo.toFixed(1)} BPM · ${facts.ts}/4`), row('Key', `${facts.key} · ${facts.camelot}`), row('Average loudness', `${facts.loudness.toFixed(1)} dB`), row('Loudness spread', facts.range == null ? '—' : `${facts.range.toFixed(1)} dB`)] : h('span', { style: 'color:var(--spice-subtext)' }, 'No analysis available for this item')),
+      h('section', {}, h('h3', {}, 'Track'), facts ? [row('Tempo', `${facts.tempo.toFixed(1)} BPM · ${facts.ts}/4`), row('Key', `${facts.key} · ${facts.camelot}`), row('Average loudness', `${facts.loudness.toFixed(1)} dB`), row('Loudness spread', facts.range == null ? '–' : `${facts.range.toFixed(1)} dB`)] : h('span', { style: 'color:var(--spice-subtext)' }, 'No analysis available for this item')),
       h('section', {}, h('h3', {}, 'A/B loop'), row('Range', loop.a == null ? 'Off' : `${clock(loop.a)} – ${loop.b == null ? '…' : clock(loop.b)}`), h('div', { className: 'sig-btns' }, btn('a', 'Set start  [', () => mark('a')), btn('b', 'Set end  ]', () => mark('b')), loop.a != null && btn('x', 'Clear  \\', () => unloop()))),
       h('section', {}, h('h3', {}, 'Listening'), row('Today', `${span(d.ms)} · ${d.tracks} tracks`), row('Last 7 days', span(week)), artist && row('Most played today', artist), lifetime(), window.__layout && h('div', { className: 'sig-btns' }, btn('custom', 'Customize', () => window.__layout.toggle(true)))))
     panel.scrollTop = top; if (focus) panel.querySelector(`[data-k="${focus}"]`)?.focus()

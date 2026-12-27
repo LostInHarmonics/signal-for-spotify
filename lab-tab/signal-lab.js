@@ -183,8 +183,8 @@
     for (const x of all) if (out.length < 6 && out.every(o => Math.hypot(...o.c.map((v, i) => v - x.c[i])) > 48)) out.push(x)
     return out.map(o => ({ hex: hex(o.c), rgb: o.c, share: o.n / 2304 }))
   }
-  /** The light behind the glass panels: the cover's two strongest colors, or the scheme's own when there is no cover. */
-  function glow() { const st = document.documentElement.style, l = [...lab.palette].sort((a, b) => (Math.max(...b.rgb) - Math.min(...b.rgb)) * b.share ** .3 - (Math.max(...a.rgb) - Math.min(...a.rgb)) * a.share ** .3).slice(0, 2); ['--sig-a', '--sig-b'].forEach((k, i) => l[i] ? st.setProperty(k, l[i].hex) : st.removeProperty(k)) }
+  /** The color behind lyrics and artwork: the cover's strongest color, dark enough for white text. */
+  function glow() { const vivid = b => (Math.max(...b.rgb) - Math.min(...b.rgb) + 12) * b.share ** .4, best = [...lab.palette].sort((a, b) => vivid(b) - vivid(a))[0], st = document.documentElement.style; if (!best) return st.removeProperty('--sig-cover'); let c = best.rgb.slice(); for (let i = 0; i < 60 && lum(c) > .055; i++) c = c.map(v => v * .95); st.setProperty('--sig-cover', hex(c)) }
   function tint() { accent(); window.dispatchEvent(new Event('signal:tint')) }     // everything that draws with these colors starts over
   function accent() {
     const st = document.documentElement.style, names = ['--spice-button', '--spice-button-active', '--spice-rgb-button']; names.forEach(n => st.removeProperty(n))

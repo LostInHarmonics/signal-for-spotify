@@ -1,5 +1,22 @@
 # Changes
 
+## 2.3.0-beta.5
+
+This version changes how Signal looks. The features are the same.
+
+- Surfaces are flat and each scheme has one frame color. The glow and the see-through panels are gone, and so is the choice between glass and solid
+- Sections are separated by space and headings instead of boxes
+- Statistics are plain rows, with the name on the left and the value on the right
+- Bars for genres and song parts use one color. The cue points and deck waveforms keep theirs, because there the color means something
+- Volume, EQ and effect sliders look like the faders on a mixer
+- The sidebar uses words, and icons only when it is folded
+- Dynamics shows the controls of a section once you switch it on
+- Many explanations are gone or shorter, and errors are in plain words
+- Narrow lists drop their bars, so the numbers no longer get cut off
+- New installations start in dark. Yours keeps the colors you chose
+
+If you resized panels on a page, they keep that size. **Reset layout** gives you the new arrangement.
+
 ## 2.3.0-beta.4
 
 New:

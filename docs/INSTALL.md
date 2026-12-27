@@ -66,7 +66,7 @@ Your profile and its statistics must be public for this. Look in stats.fm's priv
 | `--stats-name NAME` | Uses your public stats.fm profile for listening statistics |
 | `--every-noise FOLDER` | Also builds the genre map ([below](#5-the-genre-map-optional)) |
 | `--no-audio` | Leaves out Signal Audio: no live graphs, equalizer, effects, slower songs or decks |
-| `--scheme NAME` | First colors: `SunsetLight`, `Sunset` or `Signal`. The rest are chosen inside Spotify |
+| `--scheme NAME` | First colors: `Sunset` (dark), `SunsetLight` or `Signal`. The rest are chosen inside Spotify |
 | `--undo` | Puts things back after an installation that was cut off |
 
 This replaces your current Spicetify theme. Extensions and custom apps you already have stay.
@@ -93,7 +93,7 @@ Without either, Signal counts from today.
 
 ### Your colors
 
-Open **Customize** at the bottom of Signal's sidebar. Choose a scheme, light, dark or black, and glass or solid panels. Under **Text in Signal's pages** you can make the text larger.
+Open **Customize** at the bottom of Signal's sidebar. Choose a scheme, and light, dark or black. Under **Text in Signal's pages** you can make the text larger.
 
 ### Songs that sound alike
 

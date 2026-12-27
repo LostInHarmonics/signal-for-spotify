@@ -104,7 +104,7 @@ Shows the power, processor and memory Signal uses. You can set how it behaves on
 
 ### Tour and Customize
 
-The tour takes about two minutes. Customize has eleven color schemes in light, dark and black, [your own schemes](CONFIGURATION.md#color-schemes-of-your-own), glass or solid panels, text size, the library column, parts of Spotify to hide, keyboard shortcuts and plugins.
+The tour takes about two minutes. Customize has eleven color schemes in light, dark and black, [your own schemes](CONFIGURATION.md#color-schemes-of-your-own), text size, the library column, parts of Spotify to hide, keyboard shortcuts and plugins.
 
 ## In Spotify itself
 
@@ -112,7 +112,7 @@ The microphone in the player bar opens the lyrics. Words fill with color as they
 
 The *1.0×* button next to the play controls slows songs down; double-click it to go back to normal. Songs can't go faster than normal, because Spotify delivers them at that speed. [DSP.md](DSP.md#slower-songs) explains how it works.
 
-The progress bar is a waveform. The label by the volume shows the actual quality, and its dot shows when something changes the sound. Spotify's settings and profile pages use Signal's colors. Cmd + J, *Artwork* shows the cover, a record, the lyrics, or a ring or waves that follow the sound, full screen or in a window.
+The progress bar is a waveform. The label by the volume shows the actual quality, and a dot appears next to it when something changes the sound. Spotify's settings and profile pages use Signal's colors. Cmd + J, *Artwork* shows the cover, a record, the lyrics, or a ring or waves that follow the sound, full screen or in a window.
 
 ## Keys
 

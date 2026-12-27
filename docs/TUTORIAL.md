@@ -14,7 +14,7 @@ Click the waveform button above your library. The first time you get the Live pa
 
 ### The sidebar
 
-All pages are listed on the left in five groups: *Sound*, *Mix*, *Music*, *You* and *Setup*. In a narrow window it shrinks to icons; the small button at its foot does the same by hand.
+All pages are listed on the left in five groups: *Sound*, *Mix*, *Music*, *You* and *Setup*. In a narrow window only icons are left; the small button at its foot does the same by hand.
 
 ### The tour
 
@@ -81,7 +81,6 @@ Open **Customize** at the foot of the sidebar.
 | | |
 |---|---|
 | **Mode** | Light, dark, or black. Black turns off the pixels of an OLED screen |
-| **Panels** | Glass lets the light behind shine through. Solid doesn't |
 | **Fill the background with color** | On: the scheme's colors fill the whole window. Off: calm surfaces with a hint of color |
 | Color schemes | Click one. It changes at once |
 | **Colored stripes on the waveform** | The played part of the progress bar shows the scheme's stripes |
@@ -113,7 +112,7 @@ Spotify usually sends the time of each line only, so the words inside a line are
 
 Press **[** where it should start and **]** where it should end. **\\** ends the loop. **,** and **.** go five seconds back and forward.
 
-**The quality chip** beside the volume shows what is really playing, for example 16/44.1. A colored dot means something changes the sound. Click it, or press **I**, for the list and switches, the song's tempo and key, and your plays of it.
+**The quality chip** beside the volume shows what is really playing, for example 16/44.1. A dot next to it means something changes the sound. Click it, or press **I**, for the list and switches, the song's tempo and key, and your plays of it.
 
 ### Slower songs
 

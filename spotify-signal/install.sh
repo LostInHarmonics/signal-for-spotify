@@ -8,7 +8,7 @@ import re, sys
 logic = open('lyrics-logic.mjs').read(); names = re.findall(r'^export (?:const|function) (\w+)', logic, re.M); mark = 'null /*LYRICS LOGIC*/'; page = open('signal-lyrics.js').read(); assert page.count(mark) == 1
 open(sys.argv[1], 'w').write(page.replace(mark, '(() => {' + re.sub(r'^export ', '', logic, flags=re.M) + '\nreturn {' + ','.join(names) + '} })()'))
 P
-spicetify config current_theme Signal color_scheme "${1:-SunsetLight}" inject_css 1 replace_colors 1 extensions signal-colors.js extensions signal.js extensions signal-layout.js extensions signal-lyrics.js extensions signal-speed.js extensions signal-space.js
+spicetify config current_theme Signal color_scheme "${1:-Sunset}" inject_css 1 replace_colors 1 extensions signal-colors.js extensions signal.js extensions signal-layout.js extensions signal-lyrics.js extensions signal-speed.js extensions signal-space.js
 # Color schemes of your own, if you have any
 [ ! -f schemes.local.js ] || python3 -I - "$C/Extensions/signal-colors.js" <<'P'
 import re, sys

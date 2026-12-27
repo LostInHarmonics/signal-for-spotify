@@ -48,39 +48,37 @@
     const H = main.h, lamp = see(p.dark?.accent ?? p.eyes), ink = see(p.light?.accent ?? p.eyes), warnOf = c => [.5, .85, 1.25, .1, 6.1].sort((a, b) => apart(b, c.h) - apart(a, c.h))[0], warnHue = { light: warnOf(ink), dark: warnOf(lamp) }
     return known[id] = { stripes, H, night, C, eyes, lamp, ink, light: p.light ?? { bg: make(.973, .016, H), text: make(.25, .05, H), accent: p.eyes, warn: make(.5, .18, warnHue.light) }, dark: p.dark ?? { bg: make(.15, .022, night), text: make(.96, .012, night), accent: make(.8, Math.min(.15, eyes.C + .02), eyes.h), warn: make(.72, .17, warnHue.dark) }, warnHue }
   }
-  /** How much of the light behind a panel shows through it when colors fill the background. user.css uses the same numbers. */
-  const THROUGH = { light: .42, dark: .46, black: .62 }
   const cache = {}
   function build(id, mode, fill = false) {
-    const k = id + mode + fill; if (cache[k]) return cache[k]; const S = seeds(id), black = mode === 'black', light = mode === 'light', C = S.C, H = light ? S.H : S.night, end = light ? '#000000' : '#ffffff'; let t, lights
+    const k = id + mode + fill; if (cache[k]) return cache[k]; const S = seeds(id), black = mode === 'black', light = mode === 'light', C = S.C, H = light ? S.H : S.night, end = light ? '#000000' : '#ffffff'; let t, lights, frame
     if (fill) {
       // Surfaces carry the scheme's own color. Cards stand clearly apart from the page, and text is as dark or as light as it gets without looking harsh.
       const bg = black ? '#000000' : light ? make(.9, C * .8, H) : make(.215, C * .72, H), card = black ? make(.2, C * .6, H) : light ? make(.977, C * .2, H) : make(.285, C * .68, H), hi = light ? make(.86, C * .85, H) : make(black ? .26 : .335, C * .7, H), hiUp = light ? make(.82, C * .9, H) : make(black ? .31 : .385, C * .72, H), misc = light ? make(.62, C, H) : make(.55, C * .8, H)
       lights = [S.stripes[0], S.stripes[S.stripes.length > 2 ? 2 : S.stripes.length - 1], S.stripes[1] ?? S.stripes[0]].map(c => { const v = see(c), c1 = v.C < .03 ? { C: C, h: H } : { C: Math.max(.09, Math.min(light ? .15 : .19, v.C)), h: v.h }; return light ? make(Math.max(.79, Math.min(.86, v.L)), c1.C, c1.h) : make(Math.max(.34, Math.min(black ? .42 : .46, v.L)), c1.C, c1.h) })
-      const worst = lights.map(c => mix(bg, c, THROUGH[mode])), all = [bg, card, hi, ...worst], hot = stretch(light ? make(Math.min(.55, S.ink.L), Math.max(.12, S.ink.C), S.ink.h) : make(Math.max(.78, S.lamp.L), Math.max(.11, Math.min(.17, S.lamp.C)), S.lamp.h), all, 4.6, !light), warn = stretch(light ? make(.5, .2, S.warnHue.light) : make(.76, .16, S.warnHue.dark), all, 4.6, !light)
-      const text = light ? make(.17, .04, H) : make(.985, .008, H), subtext = stretch(light ? make(.36, .06, H) : make(.87, .035, H), [bg, card, hi, hiUp, ...worst], 6, !light)
+      frame = light ? make(.83, Math.max(.05, C * .95), H) : black ? make(.17, C * .7, H) : make(.31, Math.max(.05, C * .95), H); const all = [bg, card, hi, frame], hot = stretch(light ? make(Math.min(.55, S.ink.L), Math.max(.12, S.ink.C), S.ink.h) : make(Math.max(.78, S.lamp.L), Math.max(.11, Math.min(.17, S.lamp.C)), S.lamp.h), all, 4.6, !light), warn = stretch(light ? make(.5, .2, S.warnHue.light) : make(.76, .16, S.warnHue.dark), all, 4.6, !light)
+      const text = light ? make(.17, .04, H) : make(.985, .008, H), subtext = stretch(light ? make(.36, .06, H) : make(.87, .035, H), [bg, card, hi, hiUp, frame], 6, !light)
       t = { text, subtext, main: bg, 'main-elevated': card, highlight: hi, 'highlight-elevated': hiUp, sidebar: bg, player: bg, card, shadow: light ? make(.3, .06, H) : '#000000', 'selected-row': mix(text, bg, .1), button: hot, 'button-active': mix(hot, light ? text : '#ffffff', .22), 'button-disabled': misc, 'tab-active': hiUp, notification: hiUp, 'notification-error': warn, misc, warn }
     } else {
       const { bg: own, text, accent, warn, keep: kept } = S[light ? 'light' : 'dark'], bg = black ? '#000000' : own, keep = black ? null : kept, tone = mix(bg, accent, .5)
       const card = light ? mix(bg, '#ffffff', .6) : mix(bg, text, .06), hi = light ? mix(bg, tone, .11) : mix(bg, text, .095), hiUp = light ? mix(bg, tone, .24) : mix(bg, text, .14), misc = light ? mix(bg, text, .36) : mix(bg, text, .3)
       const backs = [bg, card, hi, hiUp], hot = reach(accent, [bg, card, hi], 4.5, end)
       t = { text, subtext: reach(mix(text, bg, .22), backs, 6, text), main: bg, 'main-elevated': card, highlight: hi, 'highlight-elevated': hiUp, sidebar: bg, player: bg, card, shadow: light ? mix(text, '#000000', .3) : '#000000', 'selected-row': mix(text, bg, .16), button: hot, 'button-active': mix(hot, light ? text : '#ffffff', .22), 'button-disabled': misc, 'tab-active': hiUp, notification: hiUp, 'notification-error': reach(warn, [bg, card, hi], 4.5, end), misc, warn: reach(warn, [bg, card, hi], 4.5, end), ...keep }
-      lights = [S.stripes[0], S.stripes[S.stripes.length > 2 ? 2 : S.stripes.length - 1], S.stripes[1] ?? S.stripes[0]]
+      lights = [S.stripes[0], S.stripes[S.stripes.length > 2 ? 2 : S.stripes.length - 1], S.stripes[1] ?? S.stripes[0]]; frame = light ? hi : black ? '#000000' : mix(bg, '#000000', .45)
     }
-    return cache[k] = { tokens: t, light, lights, stripes: SCHEMES[id].stripes?.map(c => stretch(c, [t.main], 3, !light)) ?? null, raw: S.stripes }
+    return cache[k] = { tokens: t, light, lights, frame, stripes: SCHEMES[id].stripes?.map(c => stretch(c, [t.main], 3, !light)) ?? null, raw: S.stripes }
   }
-  if (typeof document === 'undefined') { globalThis.__signalColors = { SCHEMES, build, contrast, mix, rgb, see, apart, THROUGH }; return }   // for colors.mjs
+  if (typeof document === 'undefined') { globalThis.__signalColors = { SCHEMES, build, contrast, mix, rgb, see, apart }; return }   // for colors.mjs
 
-  const KEY = 'signal:colors', DEF = { scheme: 'sunset', mode: 'light', stripes: true, look: 'glass', text: 1, fill: true }, root = document.documentElement
+  const KEY = 'signal:colors', DEF = { scheme: 'sunset', mode: 'dark', stripes: true, text: 1, fill: true }, root = document.documentElement
   let S; try { const saved = JSON.parse(localStorage.getItem(KEY)) ?? {}; S = { ...DEF, ...(LOCAL?.older?.(saved) ?? saved) } } catch { S = { ...DEF } }
   if (!SCHEMES[S.scheme]) S.scheme = SCHEMES[DEF.scheme] ? DEF.scheme : Object.keys(SCHEMES)[0]
   document.getElementById('sig-colors')?.remove(); const style = document.createElement('style'); style.id = 'sig-colors'
   const now = () => build(S.scheme, S.mode, S.fill)
   function apply() {
-    const { tokens, light, lights } = now()
-    style.textContent = `html:root{${Object.entries(tokens).map(([k, v]) => `--spice-${k}:${v};--spice-rgb-${k}:${rgb(v).join(',')}`).join(';')};--sig-text:${S.text};--sig-a:${lights[0]};--sig-b:${lights[1]};--sig-fill-a:${lights[0]};--sig-fill-b:${lights[1]};--sig-fill-c:${lights[2]};--sig-through:${THROUGH[S.mode] * 100}%}`
+    const { tokens, light, lights, frame } = now()
+    style.textContent = `html:root{${Object.entries(tokens).map(([k, v]) => `--spice-${k}:${v};--spice-rgb-${k}:${rgb(v).join(',')}`).join(';')};--sig-text:${S.text};--sig-frame:${frame}}`
     if (!style.isConnected) document.head.append(style)
-    root.classList.toggle('sig-light', light); root.classList.toggle('sig-black', S.mode === 'black'); root.classList.toggle('sig-plain', S.look === 'solid'); root.classList.toggle('sig-fill', !!S.fill); window.dispatchEvent(new Event('signal:colors'))
+    root.classList.toggle('sig-light', light); root.classList.toggle('sig-black', S.mode === 'black'); root.classList.toggle('sig-fill', !!S.fill); window.dispatchEvent(new Event('signal:colors'))
   }
   /**
    * Some of Spotify's boxes can only be told apart by the colors written on them. Style rules that look for those make the browser recheck

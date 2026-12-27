@@ -73,7 +73,9 @@ export const tipText = (title, ...lines) => [h('b', {}, title), ...lines.filter(
 // ---------- states every panel can be in
 export const skeleton = (rows = 5) => h('div.dna-skeleton', { 'aria-hidden': 'true' }, Array.from({ length: rows }, (_, i) => h('i', { style: { width: 92 - (i * 17) % 50 + '%' } })))
 export const empty = (text, action) => h('div.dna-empty', {}, h('p', {}, text), action)
-export const failed = (e, retry) => h('div.dna-empty', { role: 'alert' }, h('p', {}, e?.message ?? 'Something went wrong'), retry && button('Try again', retry))
+/** What went wrong in words. Messages of our own carry a code; anything else is technical and goes to System instead. */
+export const human = e => e?.message && (typeof e.code === 'string' || !/https?:|_ERROR|Error:|undefined|null|is not |cannot |failed to/i.test(e.message)) ? e.message : 'That didn’t work this time.'
+export const failed = (e, retry) => h('div.dna-empty', { role: 'alert' }, h('p', {}, human(e)), retry && button('Try again', retry))
 /** Runs work() for a box: shows a skeleton if it takes a moment, then the result or the problem. Only the newest run may draw. */
 export function load(box, work, draw, { rows = 5 } = {}) {
   const run = box.run = {}, wait = setTimeout(() => { if (box.run === run) put(box, skeleton(rows)) }, box.childElementCount ? 350 : 0)
@@ -89,7 +91,7 @@ export const label = x => x?.n ?? 'Unknown name'
 /** Ranked rows with a bar. rows: [{ n, a?, im?, value, text, onclick?, menu? }]. */
 export function ranked(rows, { round = false, pictures = true, limit = 10, more = true } = {}) {
   const box = h('div.dna-ranked'), top = Math.max(...rows.map(r => r.value), 1e-9)
-  const draw = n => put(box, ...rows.slice(0, n).map((r, i) => h(r.onclick ? 'button.dna-row' : 'div.dna-row', { type: r.onclick && 'button', onclick: r.onclick, title: r.title }, h('span.dna-n', {}, i + 1), pictures && art(r.im, r.n, round), h('span.dna-name', {}, h('b', {}, label(r)), r.a && h('small', {}, r.a)), h('span.dna-bar', {}, h('i', { style: { width: Math.max(0.5, r.value / top * 100) + '%', ...(r.color ? { background: r.color } : {}) } })), h('span.dna-val', {}, r.text))), more && rows.length > n ? button(`Show ${Math.min(rows.length, 100) - n} more`, () => draw(100), { cls: '.is-quiet' }) : null)
+  const draw = n => put(box, ...rows.slice(0, n).map((r, i) => h(r.onclick ? 'button.dna-row' : 'div.dna-row', { type: r.onclick && 'button', onclick: r.onclick, title: r.title }, h('span.dna-n', {}, i + 1), pictures && art(r.im, r.n, round), h('span.dna-name', {}, h('b', {}, label(r)), r.a && h('small', {}, r.a)), h('span.dna-bar', {}, h('i', { style: { width: Math.max(0.5, r.value / top * 100) + '%' } })), h('span.dna-val', {}, r.text))), more && rows.length > n ? button(`Show ${Math.min(rows.length, 100) - n} more`, () => draw(100), { cls: '.is-quiet' }) : null)
   draw(limit)
   return box
 }

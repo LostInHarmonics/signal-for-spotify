@@ -64,7 +64,7 @@ export function ahead(live, loop, ratio, liveBpm) { const fine = ratio === 0.5 ?
 
 /** Colors of the eight cue pads, told apart by hue and lightness. */
 export const PADS = ['#ff5d5d', '#ff9f3f', '#f7d44c', '#7ddc6a', '#45d0c5', '#5aa9ff', '#a58bff', '#ff7fc4']
-export const PARTS = { Intro: '#6f8fb8', Verse: '#4fb39a', Build: '#e0a03c', Drop: '#d9587a', Chorus: '#c86bd6', Break: '#5f9fd0', Outro: '#8a8f9c' }
+export const PARTS = { Intro: 'var(--spice-misc)', Verse: 'var(--spice-misc)', Build: 'var(--spice-subtext)', Drop: 'var(--spice-button)', Chorus: 'var(--spice-button)', Break: 'var(--spice-misc)', Outro: 'var(--spice-misc)' }
 /**
  * Names for a song's parts, guessed from how loud each is and what comes before and after: [{ start, end, name, level }]. `beat`: how much the song is dance music
  * without singing, 0 to 1, which decides between a drop and a chorus. These are estimates; Spotify doesn't say what a part is.
