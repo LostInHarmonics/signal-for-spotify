@@ -184,6 +184,8 @@ export function moveKind({ sameSong, expected, actual, duration }) {
   if (Math.abs(actual - expected) < 1500) return 'none'
   return duration > 0 && expected >= duration - 2500 && actual < 3000 ? 'next' : 'jump'      // repeat one
 }
+/** Whether a change of place is Signal's own move, which Spotify can take seconds to make. `target`: where it was sent, `since`: how long ago (ms). */
+export const ownMove = ({ sameSong, since, target, actual }) => sameSong && (since < 1500 || (since < 9000 && actual > target - 500 && actual < target + since + 500))
 /** Whether Spotify can go back this many seconds without leaving the song or landing in a crossfade. */
 export const canGoBack = (position, back, faded) => position / 1000 >= back + 1.5 + (faded ? 13 : 0)
 /** Where the listener is: `clock` is the last known place, moving at the chosen speed. */

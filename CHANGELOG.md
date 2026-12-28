@@ -1,5 +1,12 @@
 # Changes
 
+## 2.3.0-beta.6
+
+- Slowed songs no longer repeat a few seconds every so often. To slow a song, Signal has to move Spotify back now and then, and Spotify can take more than two seconds to get there. Signal only allowed for 1.5, then carried on in the wrong place. It now finds the place by the music itself, however long that takes
+- A late answer from Spotify to one of these moves no longer counts as you moving in the song
+
+Run `./install.sh` again to get this. The fix is in Signal Audio.
+
 ## 2.3.0-beta.5
 
 This version changes how Signal looks. The features are the same.

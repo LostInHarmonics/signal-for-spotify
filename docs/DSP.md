@@ -101,7 +101,7 @@ Order: pitch, preamp, up to 12 EQ bands (Audio EQ Cookbook shapes), crossfeed (t
 
 ## Slower songs
 
-Spotify's player only accepts a speed for podcasts. For songs, the helper keeps what it has heard but not played yet in memory and plays it more slowly (macOS's time-pitch unit, or its varispeed unit when the pitch may fall). Spotify therefore gets ahead. When about 5 seconds are waiting, the page moves Spotify back a few seconds; what repeats is thrown away until the exact sample where the waiting sound ends comes by again, found by correlation, and the two are joined there. On made-up songs the result is identical to the original, sample for sample. If nothing matches well enough, they are joined by time. Slowed music plays 1 dB lower, because stretching can raise peaks.
+Spotify's player only accepts a speed for podcasts. For songs, the helper keeps what it has heard but not played yet in memory and plays it more slowly (macOS's time-pitch unit, or its varispeed unit when the pitch may fall). Spotify therefore gets ahead. When 5 to 9 seconds are waiting, depending on how long Spotify's last moves took, the page moves Spotify back a few seconds. What repeats is thrown away until the exact sample where the waiting sound ends comes by again, and the two are joined there. That place is found by correlating the last 1.5 seconds, not by when it should come, because Spotify can take more than two seconds to move. On made-up songs the result is identical to the original, sample for sample. With two real songs at 0.5× and 0.75×, 10 of 10 joins were exact. Only if nothing matches within 9 seconds are they joined by time. Slowed music plays 1 dB lower, because stretching can raise peaks.
 
 ## DJ mixer
 

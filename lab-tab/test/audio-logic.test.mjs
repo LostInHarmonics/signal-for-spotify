@@ -67,3 +67,9 @@ test('headphones: reads the list and finds by words', () => { const l = A.parseH
 test('workload: only says what the sound app reported', () => { assert.equal(A.workload(null), ''); assert.equal(A.workload({ buffer: 20 }), ''); assert.equal(A.workload({ buffer: 5.33, load: 3.2, peak: 11.6, missed: 0 }), 'Uses 3% of the time it has.'); assert.match(A.workload({ buffer: 42.7, load: .4, peak: .9, missed: 2 }), /^Uses under 1% .* Too late 2 times/); assert.match(A.workload({ buffer: 42.7, load: .4, peak: .9, missed: 1 }), /Too late once/) })
 test('nothing of the sound link is defined twice', () => { const t = fs.readFileSync(new URL('../signal-lab.js', import.meta.url), 'utf8'), made = [...t.matchAll(/(?:^|;)\s*lab\.(\w+) = (?!v;|null;)/gm)].map(m => m[1]), funcs = new Set([...t.matchAll(/lab\.(\w+) = (?:async )?(?:\([^)]*\)|\w+) =>/g)].map(m => m[1])); assert.ok(funcs.size > 20); // show is wrapped on purpose, by the watchers below it
  assert.deepEqual([...funcs].filter(f => f !== 'show' && made.filter(x => x === f).length > 1), []) })
+
+test('a slow answer to Signal’s own move is not taken for the listener’s', () => {
+  const own = (since, actual, sameSong = true) => A.ownMove({ sameSong, since, target: 60000, actual })
+  assert.ok(own(300, 90000)); assert.ok(own(2300, 60100)); assert.ok(own(4000, 63000))
+  assert.ok(!own(2300, 90000)); assert.ok(!own(2300, 20000)); assert.ok(!own(9500, 61000)); assert.ok(!own(300, 60000, false))
+})

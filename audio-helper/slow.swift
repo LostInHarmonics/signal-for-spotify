@@ -8,17 +8,23 @@ import Accelerate
 /// in memory only. When about five seconds have gathered, the page moves Spotify back a little. What Spotify then repeats is thrown away until the
 /// exact place where the waiting sound ends comes past again; there the two are joined. So nothing is skipped or heard twice.
 ///
+/// A move can take Spotify more than two seconds. Until then it goes on where it was, or is silent. So the join is found by the music alone, not by when it
+/// should come: the search goes on until the place is found or the waiting sound runs out, and the next move is asked for with enough waiting to cover it.
+///
 /// `feed` and `pull` run on the audio thread: no allocation, no blocking. Everything else runs on the engine's queue.
 final class Slow {
-    static let high = 5.0, floor = 1.2          // seconds waiting that ask for a move back, and what should be left just before the join
-    static let look = 0.4                       // seconds of sound compared to find the join
-    static let early = 0.3, late = 1.5          // how far the join may be from where it is expected
+    static let high = 5.0, floor = 1.2          // seconds waiting that ask for a move back when Spotify answers quickly, and what should be left just before the join
+    static let look = 1.5                       // seconds of sound compared to find the join. A beat repeats, one and a half seconds of a song rarely do
+    static let early = 0.3, late = 1.5          // how much sooner than expected the join may come, and how much later when only time decides
+    static let patience = 9.0                   // seconds after which only time decides
+    static let stall = 0.25                     // silence longer than this, just after a move, is Spotify loading
+    static let least = 2.0, most = 7.0          // how long a move may take before the waiting sound runs out
     /// How far Spotify should go back, in seconds.
     static func back(_ rate: Double) -> Double { max(2, (high - floor) / rate - 2) }
 
     let fs: Double, size: Int, mask: Int
     private let main: UnsafeMutablePointer<Float>, side: UnsafeMutablePointer<Float>    // interleaved stereo. Untouched pages cost no memory.
-    private let n = UnsafeMutablePointer<Int>.allocate(capacity: 8)
+    private let n = UnsafeMutablePointer<Int>.allocate(capacity: 10)
     private var wr: Int { get { n[0] } set { n[0] = newValue } }           // frames written to and read from `main`, and written to `side`
     private var rd: Int { get { n[1] } set { n[1] = newValue } }
     private var aside: Int { get { n[2] } set { n[2] = newValue } }
@@ -26,6 +32,8 @@ final class Slow {
     private var skip: Int { get { n[5] } set { n[5] = newValue } }         // frames to ignore after the listener jumped
     private var order: Int { get { OSMemoryBarrier(); return n[6] } set { OSMemoryBarrier(); n[6] = newValue; OSMemoryBarrier() } }    // from the queue: 1 start waiting, 2 forget everything
     private var missed: Int { get { n[7] } set { n[7] = newValue } }
+    private var quiet: Int { get { n[8] } set { n[8] = newValue } }        // frames Spotify stood still since the move, and how long it is silent right now
+    private var run: Int { get { n[9] } set { n[9] = newValue } }
     private var units: [AudioUnit?] = [nil, nil]          // keeps the pitch; lets it fall like a record
     private(set) var failure: UnitFailure?
     private(set) var rate = 1.0, keep = true
@@ -38,7 +46,7 @@ final class Slow {
 
     init(_ fs: Double) {
         self.fs = fs; var p = 1; while Double(p) < 40 * max(fs, 8000) { p <<= 1 }; size = p; mask = p - 1
-        main = calloc(p * 2, 4)!.assumingMemoryBound(to: Float.self); side = calloc(p * 2, 4)!.assumingMemoryBound(to: Float.self); n.initialize(repeating: 0, count: 8)
+        main = calloc(p * 2, 4)!.assumingMemoryBound(to: Float.self); side = calloc(p * 2, 4)!.assumingMemoryBound(to: Float.self); n.initialize(repeating: 0, count: 10)
         for (i, kind) in [kAudioUnitSubType_NewTimePitch, kAudioUnitSubType_Varispeed].enumerated() { open(i, kind) }
     }
     deinit { for u in units { if let u { AudioUnitUninitialize(u); AudioComponentInstanceDispose(u) } }; Darwin.free(main); Darwin.free(side); n.deallocate(); Darwin.free(abl.unsafeMutablePointer) }
@@ -63,51 +71,60 @@ final class Slow {
     var gaps: Int { missed }
     /// How many joins were exact, how many were made by time alone, and how alike the last one was (1 is identical).
     private(set) var exact = 0, guessed = 0, alike = 0.0
+    /// The longest recent wait after a move, slowly forgotten. The first moves already allow for some loading.
+    private var worst = 2.5
+    private func took(_ seconds: Double) { worst = max(seconds, worst * 0.9) }
+    /// Seconds waiting that ask for a move back.
+    var high: Double { Self.high + (min(max(worst + 0.5, Self.least), Self.most) - Self.least) * rate }
     /// Seconds the page should move Spotify back, or nil while there is no need.
-    var ask: Double? { active && !waiting && !hold && behind >= Self.high ? Self.back(rate) : nil }
+    var ask: Double? { active && !waiting && !hold && behind >= high ? Self.back(rate) : nil }
     /// The page has moved Spotify back by this much.
-    func moved(_ seconds: Double) { guard active, !waiting, seconds >= 1 else { return }; asked = seconds; tried = 0; order = 1 }
+    func moved(_ seconds: Double) { guard active, !waiting, seconds >= 1 else { return }; asked = seconds; tried = 0; best = 0; place = 0; order = 1 }
 
-    /// Looks for the join. Called regularly; does nothing unless one is due. Returns true when it gave up on an exact match.
+    private var best: Float = 0, place = 0                 // the most alike place so far
+    /// Looks for the join. Called regularly; does nothing unless one is due. Returns true when it gave up on finding the place.
     @discardableResult func search() -> Bool {
         guard mode == 1 else { return false }
-        let have = aside, len = Int(Self.look * fs), end = wr
-        let from = max(0, Int((asked - Self.early) * fs) - len), last = Int((asked + Self.late) * fs), upto = min(have, last) - len      // where a match may start
-        guard upto > from, upto - tried > Int(0.2 * fs) || have >= last else { return false }
-        tried = upto
-        let step = max(1, Int(fs / 6000)), tl = len / step, sl = (upto - from) / step + tl
-        func mono(_ p: UnsafeMutablePointer<Float>, _ at: Int, _ m: Int) -> Float { let i = (at & m) * 2; return p[i] + p[i + 1] }
-        var t = [Float](repeating: 0, count: tl), s = [Float](repeating: 0, count: sl)
-        for i in 0..<tl { var v: Float = 0; for k in 0..<step { v += mono(main, end - len + i * step + k, mask) }; t[i] = v }
-        for i in 0..<sl where from + (i + 1) * step <= have { var v: Float = 0; for k in 0..<step { v += mono(side, from + i * step + k, mask) }; s[i] = v }
-        func dot(_ a: [Float]) -> Float { vDSP.sumOfSquares(a) }
-        let et = dot(t); if et < 1e-7 * Float(tl) { return finish(Int(asked * fs) + len / 4, have, last) }     // silence has nothing to compare
-        var c = [Float](repeating: 0, count: sl - tl + 1); vDSP_conv(s, 1, t, 1, &c, 1, vDSP_Length(c.count), vDSP_Length(tl))
-        var e = vDSP.sumOfSquares(s[0..<tl]), best: Float = -1, at = 0
-        for i in c.indices { let q = c[i] / max(sqrt(et * max(e, 1e-12)), 1e-9); if q > best { best = q; at = i }; if i + tl < sl { e += s[i + tl] * s[i + tl] - s[i] * s[i] } }
-        guard best > 0.6 else { return finish(Int(asked * fs) + len / 4, have, last) }
-        // The same again around the best place, now with every sample
-        let mid = from + at * step, lo = max(0, mid - 3 * step), hi = min(upto, mid + 3 * step), fine = len
-        var ft = [Float](repeating: 0, count: fine); for i in 0..<fine { ft[i] = mono(main, end - fine + i, mask) }
-        let ef = dot(ft); var top: Float = -1, place = mid
-        for j in lo...max(lo, hi) { var x: Float = 0, y: Float = 0; let b = j + len - fine; for i in 0..<fine { let v = mono(side, b + i, mask); x += v * ft[i]; y += v * v }; let q = x / max(sqrt(ef * y), 1e-9); if q > top { top = q; place = j } }
-        // Music repeats itself. Only an all but perfect match is taken early; otherwise the best one in the whole stretch wins.
-        guard top > 0.9998 || (have >= last && top > 0.8) else { return finish(Int(asked * fs) + len / 4, have, last) }
-        exact += 1; alike = Double(top); n[4] = place + len; mode = 2; return false
+        let have = aside, len = Int(Self.look * fs), end = wr, step = max(1, Int(fs / 6000)), tl = len / step
+        let from = max(tried, Int((asked - Self.early) * fs) - len, 0), upto = have - len      // where a match may start
+        let out = behind < 0.35 || have >= size, late = have >= Int((asked + Self.patience) * fs) || have >= size
+        if upto - from > Int(0.15 * fs) {
+            tried = upto - 4 * step; let sl = (upto - from) / step + tl
+            func mono(_ p: UnsafeMutablePointer<Float>, _ at: Int, _ m: Int) -> Float { let i = (at & m) * 2; return p[i] + p[i + 1] }
+            var t = [Float](repeating: 0, count: tl), s = [Float](repeating: 0, count: sl)
+            for i in 0..<tl { var v: Float = 0; for k in 0..<step { v += mono(main, end - len + i * step + k, mask) }; t[i] = v }
+            for i in 0..<sl where from + (i + 1) * step <= have { var v: Float = 0; for k in 0..<step { v += mono(side, from + i * step + k, mask) }; s[i] = v }
+            let et = vDSP.sumOfSquares(t)
+            if et < 1e-7 * Float(tl) { return have >= Int((asked + Self.late) * fs) + quiet || late ? byTime(have) : false }     // silence has nothing to compare
+            var c = [Float](repeating: 0, count: sl - tl + 1); vDSP_conv(s, 1, t, 1, &c, 1, vDSP_Length(c.count), vDSP_Length(tl))
+            var e = vDSP.sumOfSquares(s[0..<tl]), top: Float = -1, at = 0
+            for i in c.indices { let q = c[i] / max(sqrt(et * max(e, 1e-12)), 1e-9); if q > top { top = q; at = i }; if i + tl < sl { e += s[i + tl] * s[i + tl] - s[i] * s[i] } }
+            if top > max(0.5, best * 0.8) {
+                // The same again around that place, now with every sample
+                let mid = from + at * step, lo = max(0, mid - 3 * step), hi = max(lo, min(upto, mid + 3 * step)), many = hi - lo + 1
+                let ft = (0..<len).map { mono(main, end - len + $0, mask) }, fs1 = (0..<(len + many - 1)).map { mono(side, lo + $0, mask) }
+                var d = [Float](repeating: 0, count: many); vDSP_conv(fs1, 1, ft, 1, &d, 1, vDSP_Length(many), vDSP_Length(len)); let ef = vDSP.sumOfSquares(ft); var ey = vDSP.sumOfSquares(fs1[0..<len])
+                for j in 0..<many { let q = d[j] / max(sqrt(ef * max(ey, 1e-12)), 1e-9); if q > best { best = q; place = lo + j }; if j + 1 < many { ey += fs1[j + len] * fs1[j + len] - fs1[j] * fs1[j] } }
+            }
+        }
+        // A perfect match is taken at once. A very good one has to stay the best for a moment, because music repeats itself. When the waiting sound runs out, a good one will do.
+        if best > 0.9998 || (best > 0.97 && have - place - len > Int(0.6 * fs)) || (best > 0.8 && (out || late)) { exact += 1; alike = Double(best); took(Double(place + len) / fs - asked); n[4] = place + len; mode = 2; return false }
+        return late ? byTime(have) : false
     }
-    /// No exact match: once the whole search is over, join where it should be.
-    private func finish(_ at: Int, _ have: Int, _ last: Int) -> Bool { guard have >= last else { return false }; guessed += 1; n[4] = min(at, have); mode = 2; return true }
+    /// The place was not found: join where it should be.
+    private func byTime(_ have: Int) -> Bool { let at = min(have, Int(asked * fs) + quiet + Int(Self.look * fs) / 8); guessed += 1; alike = Double(best); took(Double(at) / fs - asked); n[4] = at; mode = 2; return true }
 
     // ---- the audio thread
     func feed(_ l: UnsafeMutablePointer<Float>, _ r: UnsafeMutablePointer<Float>, _ count: Int) {
         switch order {
         case 2: rd = wr; primed = false; gate = 0; order = 0; mode = 0
-        case 1: aside = 0; order = 0; mode = 1
+        case 1: aside = 0; quiet = 0; run = 0; order = 0; mode = 1
         default: break
         }
         if hold { return }
         var i = 0; if skip > 0 { let k = min(skip, count); skip -= k; i = k }
-        if mode == 1 { while i < count, aside < size { let k = aside * 2; side[k] = l[i]; side[k + 1] = r[i]; aside += 1; i += 1 }; return }
+        if mode == 1 { while i < count, aside < size { let k = aside * 2; side[k] = l[i]; side[k + 1] = r[i]; aside += 1
+            if l[i] == 0 && r[i] == 0 { run += 1; let s = Int(Self.stall * fs); if run == s { quiet += s } else if run > s { quiet += 1 } } else { run = 0 }; i += 1 }; return }
         if mode == 2 {
             let at = n[4], x = min(480, at, max(0, wr - rd - 1))
             for k in 0..<x { let g = Float(k + 1) / Float(x + 1), a = ((wr - x + k) & mask) * 2, b = (at - x + k) * 2; main[a] += (side[b] - main[a]) * g; main[a + 1] += (side[b + 1] - main[a + 1]) * g }

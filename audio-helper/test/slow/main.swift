@@ -8,16 +8,16 @@ func song(_ fs: Double, _ sec: Double, loops: Bool) -> [Float] {
         let extra = loops ? 0 : 0.12 * sin(2 * .pi * (300 + 40 * sin(t * 0.7)) * t); return Float(0.4 * kick + 0.15 * sin(2 * .pi * note * t) + extra) + hat[b] * 0.1 }
 }
 /// Plays `sec` seconds at `rate`. Returns what came out of the waiting line at its original speed, in order.
-func play(_ fs: Double, _ rate: Double, _ sec: Double, loops: Bool = false, gap: Double) -> (out: [Float], song: [Float], joins: Int, guessed: Int, gaps: Int, most: Double, least: Double) {
+func play(_ fs: Double, _ rate: Double, _ sec: Double, loops: Bool = false, gap: Double, stall: Double = 0, goesOn: Bool = false, tint: Bool = false) -> (out: [Float], song: [Float], joins: Int, guessed: Int, gaps: Int, most: Double, least: Double) {
     let x = song(fs, sec, loops: loops), s = Slow(fs); s.set(rate, keep: true)
-    var pos = 0, jump: (at: Int, to: Int)?, clock = 0, out: [Float] = [], joins = 0, guessed = 0, most = 0.0, least = 99.0, owed = 0.0, started = false; let n = 1024
+    var pos = 0, jump: (at: Int, to: Int)?, clock = 0, out: [Float] = [], joins = 0, guessed = 0, most = 0.0, least = 99.0, owed = 0.0, started = false, still = 0, half = false; let n = 1024
     let a = UnsafeMutablePointer<Float>.allocate(capacity: 8192), b = UnsafeMutablePointer<Float>.allocate(capacity: 8192)
     while pos + n < x.count {
-        if let j = jump, clock >= j.at { pos = j.to; jump = nil }
-        for i in 0..<n { a[i] = x[pos + i]; b[i] = a[i] }; pos += n; clock += n; s.feed(a, b, n)
+        if let j = jump, clock >= j.at { pos = j.to; jump = nil; still = goesOn ? 0 : Int(stall * fs); half = tint }
+        if still > 0 { for i in 0..<n { a[i] = 0; b[i] = 0 }; still -= n } else { for i in 0..<n { a[i] = half && pos + i + 1 < x.count ? x[pos + i] * 0.9 + x[pos + i + 1] * 0.1 : x[pos + i]; b[i] = a[i] }; pos += n }; clock += n; s.feed(a, b, n)
         if !started && s.behind > 0.3 { started = true }
         if started { owed += Double(n) * rate; let k = Int(owed); owed -= Double(k); s.take(a, b, k); for i in 0..<k { out.append(a[i]) } }
-        if clock % (n * 5) == 0 { if s.search() { guessed += 1 }; if jump == nil, let back = s.ask, Double(pos) / fs > back + 1 { s.moved(back); joins += 1; jump = (clock + Int(gap * fs), pos + Int(gap * 0.4 * fs) - Int(back * fs)) } }
+        if clock % (n * 5) == 0 { if s.search() { guessed += 1 }; if jump == nil, let back = s.ask, Double(pos) / fs > back + 1 { s.moved(back); joins += 1; jump = (clock + Int((goesOn ? stall : 0) * fs) + Int(gap * fs), pos + Int(gap * 0.4 * fs) - Int(back * fs)) } }
         most = max(most, s.behind); if joins > 0 { least = min(least, s.behind) }
     }
     return (out, x, joins, guessed, s.gaps, most, least)
@@ -25,6 +25,18 @@ func play(_ fs: Double, _ rate: Double, _ sec: Double, loops: Bool = false, gap:
 for (fs, rate, loops, gap) in [(48000.0, 0.8, false, 0.12), (44100, 0.5, false, 0.35), (48000, 0.95, false, 0.05), (48000, 0.7, true, 0.2), (96000, 0.6, false, 0.6)] {
     let r = play(fs, rate, rate > 0.9 ? 260 : 70, loops: loops, gap: gap); var worst: Float = 0, at = 0; for i in 0..<min(r.out.count, r.song.count) { let d = abs(r.out[i] - r.song[i]); if d > worst { worst = d; at = i } }
     check("\(Int(fs)) Hz at \(rate)×\(loops ? ", repeating beats" : ""): same as the song, sample for sample", worst < 1e-3 && r.joins > 1 && r.guessed == 0, String(format: "largest difference %.5f at %.2f s, %d joins, %.1f to %.1f s waiting", worst, Double(at) / fs, r.joins, r.least, r.most))
+    check("  never ran dry", r.gaps == 0, "\(r.gaps)")
+}
+// After a move, the real Spotify can stand still for seconds while it loads (2.2 s measured with lossless songs). Nothing may be heard twice or left out.
+for (rate, loops, stall) in [(0.84, false, 2.2), (0.84, true, 2.2), (0.5, false, 2.6), (0.75, true, 3.5), (0.9, false, 1.4)] {
+    let r = play(48000, rate, rate > 0.85 ? 150 : 90, loops: loops, gap: 0.2, stall: stall); var worst: Float = 0, at = 0; for i in 0..<min(r.out.count, r.song.count) { let d = abs(r.out[i] - r.song[i]); if d > worst { worst = d; at = i } }
+    check("Spotify stands still for \(stall) s, at \(rate)×\(loops ? ", repeating beats" : ""): same as the song", worst < 1e-3 && r.joins > 1 && r.guessed == 0, String(format: "largest difference %.5f at %.2f s, %d joins, %d by time, %.1f to %.1f s waiting", worst, Double(at) / 48000, r.joins, r.guessed, r.least, r.most))
+    check("  never ran dry", r.gaps == 0, "\(r.gaps)")
+}
+// It can also keep playing the old place while it loads, and only then go back.
+for (rate, loops, stall, tint) in [(0.84, false, 2.2, false), (0.72, false, 2.2, true), (0.72, true, 2.4, true), (0.5, false, 3.0, true), (0.9, false, 1.2, false)] {
+    let r = play(48000, rate, rate > 0.85 ? 150 : 90, loops: loops, gap: 0.2, stall: stall, goesOn: true, tint: tint); var worst: Float = 0, at = 0; for i in 0..<min(r.out.count, r.song.count) { let d = abs(r.out[i] - r.song[i]); if d > worst { worst = d; at = i } }
+    check("Spotify goes on for \(stall) s before it moves, at \(rate)×\(loops ? ", repeating beats" : "")\(tint ? ", converted again" : ""): same as the song", worst < (tint ? 0.06 : 1e-3) && r.joins > 1 && r.guessed == 0, String(format: "largest difference %.5f at %.2f s, %d joins, %d by time, %.1f to %.1f s waiting", worst, Double(at) / 48000, r.joins, r.guessed, r.least, r.most))
     check("  never ran dry", r.gaps == 0, "\(r.gaps)")
 }
 // The stretch itself

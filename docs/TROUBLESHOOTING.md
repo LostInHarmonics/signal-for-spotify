@@ -21,6 +21,7 @@
 | The lyrics button is missing | **Customize**, player buttons, **Lyrics** |
 | All live graphs went blank | Signal Audio stopped. It restarts by itself within seconds; if not, open it from the Applications folder in your home folder |
 | Slowing a song does nothing | It needs Signal Audio. The popup says if it isn't running or is too old |
+| A slowed song repeats a few seconds again and again | Fixed in 2.3.0-beta.6. Update with `git pull` and `./install.sh` |
 | The next song's title appears early while slowed | Spotify runs a few seconds ahead of what you hear. Normal |
 | DJ: "Not enough of this song has been heard yet" | Loops are made from what has played since the mixer was turned on or the song started. Wait a few beats |
 | DJ: loops or beat matching are off for a song | Spotify has no beat marks for some songs. If they are only shifted, open **Beat grid** and correct them |

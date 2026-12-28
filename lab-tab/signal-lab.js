@@ -43,12 +43,12 @@
   }
   // ---- slower songs. Spotify keeps playing at normal speed and Signal Audio plays what it hears more slowly, so Spotify gets ahead; now and then it is moved back here.
   const raw = () => { const s = P.PlayerAPI._state; return (+s?.positionAsOfTimestamp || 0) + (s?.isPaused || s?.isBuffering ? 0 : Date.now() - +s?.timestamp) }, length = () => +P.PlayerAPI._state?.duration || 0, isSong = () => /^spotify:(track|local)/.test(P.PlayerAPI._state?.item?.uri ?? 'spotify:track')
-  const place = { pos: 0, at: 0, rate: 1, paused: false }; let behind = 0, mine = 0, faded = false, seen1 = null
+  const place = { pos: 0, at: 0, rate: 1, paused: false }; let behind = 0, mine = 0, sent = 0, faded = false, seen1 = null
   const anchor = pos => Object.assign(place, { pos, at: Date.now(), rate: lab.slow.rate, paused: !playing() }), slowing = () => lab.slow.rate < 1 && lab.slow.on
   /** Where the listener is in the song (ms), or null when that is simply where Spotify is. */
   lab.heard = () => { const lag = lab.studio.on ? (lab.craft.lag ?? 0) * 1000 : 0; return slowing() ? Math.max(0, LOGIC.heardAt(place, Date.now(), length() || Infinity) - lag * lab.slow.rate) : lag > 100 ? Math.max(0, raw() - lag) : null }
   lab.pace = () => slowing() && isSong() ? lab.slow.rate : 1
-  const goTo = ms => { mine = Date.now(); return P.PlayerAPI.seekTo(Math.max(0, Math.round(ms))) }
+  const goTo = ms => { mine = Date.now(); sent = Math.max(0, Math.round(ms)); return P.PlayerAPI.seekTo(sent) }
   function onSlow(d) {
     const was = lab.slow.on; lab.slow.on = d.on && d.rate < 1; lab.slow.failed = d.failed ? `${d.failed}, ${d.code}` : ''
     if (d.on) lab.slow.joins = { exact: d.exact, byTime: d.guessed, alike: d.alike, gaps: d.gaps }
@@ -141,7 +141,7 @@
     const s = P.PlayerAPI._state, now = Date.now(), then = seen1, dur = length(); seen1 = { uri: s?.item?.uri, pos: raw(), at: now, on: playing() && !s.isBuffering, dur }
     if (!then || lab.slow.rate >= 1) { if (then?.uri !== seen1.uri) faded = false; return }
     if (!isSong()) return lab.setSlow(1)
-    const kind = now - mine < 1500 && then.uri === seen1.uri ? 'none' : LOGIC.moveKind({ sameSong: then.uri === seen1.uri, expected: then.pos + (then.on ? now - then.at : 0), actual: seen1.pos, duration: then.dur })
+    const kind = LOGIC.ownMove({ sameSong: then.uri === seen1.uri, since: now - mine, target: sent, actual: seen1.pos }) ? 'none' : LOGIC.moveKind({ sameSong: then.uri === seen1.uri, expected: then.pos + (then.on ? now - then.at : 0), actual: seen1.pos, duration: then.dur })
     if (kind === 'jump') { send({ jumped: 1 }); behind = 0; faded = false; anchor(seen1.pos) } else if (kind === 'next') { faded = true; anchor(seen1.pos - behind) } else if (place.paused !== !playing()) anchor(lab.heard() ?? seen1.pos)
   }
 
